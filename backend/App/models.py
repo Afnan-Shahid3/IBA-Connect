@@ -4,6 +4,8 @@ from django.contrib.auth.models import (
 from django.db import models
 from django.utils import timezone
 
+import uuid
+
 
 class UserManager(BaseUserManager):
     use_in_migrations = True
@@ -28,7 +30,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
         STUDENT = "student", "Student"
         ALUMNI = "alumni", "Alumni"
-
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
     full_name = models.CharField(max_length=150)
     role = models.CharField(
@@ -40,6 +43,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
+    program = models.CharField(max_length=100, blank=True)
 
     objects = UserManager()
 
