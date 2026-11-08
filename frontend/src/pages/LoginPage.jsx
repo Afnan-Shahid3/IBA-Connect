@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { Link } from "react-router-dom";
+import Button from "../components/Button";
+import Card from "../components/Card";
+import Input from "../components/Input";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -24,27 +28,48 @@ export default function LoginPage() {
     }
   }
 
-  return (
-    <form onSubmit={handleSubmit}>
-      <h1>Log in</h1>
-      {error && <p role="alert">{error}</p>}
-      <input
-        type="email"
-        placeholder="IBA email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        required
-      />
-      <input
-        type="password"
-        placeholder="Password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        required
-      />
-      <button type="submit" disabled={loading}>
-        {loading ? "Logging in..." : "Log in"}
-      </button>
-    </form>
+    return (
+    <main className="px-4 py-16">
+      <Card className="mx-auto w-full max-w-md">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <div className="text-center">
+            <h1 className="text-2xl font-bold">Log in</h1>
+            <div className="mx-auto mt-3 h-1 w-48 rounded bg-border" />
+          </div>
+
+          {error && (
+            <p role="alert" className="text-center text-sm text-error">
+              {error}
+            </p>
+          )}
+
+          <Input
+            label="IBA email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <Input
+            label="Password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading ? "Logging in..." : "Log in"}
+          </Button>
+
+          <p className="text-center text-sm text-muted">
+            Don't have an account?{" "}
+            <Link to="/register" className="font-medium text-primary hover:underline">
+              Register
+            </Link>
+          </p>
+        </form>
+      </Card>
+    </main>
   );
 }

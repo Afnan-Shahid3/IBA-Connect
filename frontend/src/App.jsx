@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import LoginPage from "./pages/LoginPage";
+import Navbar from "./components/Navbar";
 
 function ProtectedRoute({ children }) {
   const { token } = useAuth();
@@ -20,6 +21,8 @@ function HomePage() {
 
 export default function App() {
   return (
+    <>
+    <Navbar/>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route
@@ -31,5 +34,6 @@ export default function App() {
         }
       />
     </Routes>
+    </>
   );
 }
