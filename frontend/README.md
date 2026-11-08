@@ -1,16 +1,24 @@
-# React + Vite
+# Frontend Guide
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Stack: React (Vite), React Router, Tailwind CSS v4. API calls go through `src/api.js`.
 
-Currently, two official plugins are available:
+## Rules (paste this file into your AI prompt before generating code)
+1. **Colours and fonts come only from the theme** in `src/index.css`: `bg-primary`, `bg-surface`, `bg-background`, `text-text`, `text-muted`, `border-border`, `text-error`, `text-success`. Never use raw colours (`bg-blue-600`, `#1f4e79`, `text-gray-500`).
+2. **Use the shared components** in `src/components/` (`Button`, `Input`, `Card`) for buttons, inputs and cards. Don't create new variants. If something is missing, ask the group first.
+3. **One page per file** in `src/pages/`. Edit only your own pages.
+4. **Shared files change only through small, announced PRs:** `index.css`, `components/`, `App.jsx`, `api.js`, `auth/`.
+5. **Match the wireframe:** same layout and element order. Include a screenshot next to the wireframe in your PR.
+6. **No backend assumptions:** follow the API document for URLs and response shapes. All requests go through `apiRequest` in `src/api.js`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Theme colours
+- `primary` / `primary-dark`: main buttons and links (dark for hover)
+- `background` / `surface`: page background / cards and forms
+- `text` / `muted`: normal text / hints and secondary text
+- `border`: input outlines and dividers
+- `error` / `success`: validation and confirmation messages
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Git workflow
+- Branch from an up-to-date `main`: `Features/IC-<ticket>`
+- One branch per Jira card, one person per page
+- Pull `main` before opening a PR and again before adding a route to `App.jsx`
+- Never commit directly to `main`, and have someone else review your PR
