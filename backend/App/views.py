@@ -3,8 +3,12 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.db import transaction
 
-from .serializers import UserSerializer
+from .serializers import UserSerializer, RegisterSerializer
+from .models import User
+from .utils import role_for_graduation_year
+from .emails import send_confirmation_email
 
 
 def error(code, message):
@@ -28,3 +32,32 @@ class LoginView(APIView):
 
         token = str(RefreshToken.for_user(user).access_token)
         return Response({"token": token, "user": UserSerializer(user).data})
+
+
+class RegisterView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        if User.objects.filter(email=data["email"]).exists():
+            return error(409, "An account with this email already exists.")
+
+        with transaction.atomic():
+            user = User.objects.create_user(
+                email=data["email"],
+                password=data["password"],
+                full_name=data["name"],
+                program=data["program"],
+                graduation_year=data["graduationYear"],
+                role=role_for_graduation_year(data["graduationYear"]),
+            )
+            send_confirmation_email(user)
+
+        return Response(
+            {"message": "Account created. Check your email to confirm it.", "userId": str(user.id)},
+            status=201,
+        )

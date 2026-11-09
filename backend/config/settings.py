@@ -147,9 +147,17 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
+    "EXCEPTION_HANDLER": "App.exceptions.custom_exception_handler",
 }
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(days = 1),
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+ALLOWED_EMAIL_DOMAIN = "khi.iba.edu.pk"
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+CONFIRMATION_TOKEN_MAX_AGE = 60 * 60 * 24  # 24 hours
+
+# Emails print to the terminal for now. Switch to Gmail SMTP later.
+DEFAULT_FROM_EMAIL = "IBA Connect <noreply@ibaconnect.local>"
