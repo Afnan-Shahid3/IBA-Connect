@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import User
+from .models import User, AlumniProfile
 
 
 @admin.register(User)
@@ -20,3 +20,5 @@ class CustomUserAdmin(UserAdmin):
             "fields": ("email", "full_name", "role", "password1", "password2"),
         }),
     )
+
+admin.site.register(AlumniProfile)
