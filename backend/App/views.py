@@ -4,11 +4,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db import transaction
+from django.core import signing
 
 from .serializers import UserSerializer, RegisterSerializer
-from .models import User
+from .models import User, AlumniProfile
 from .utils import role_for_graduation_year
 from .emails import send_confirmation_email
+from .tokens import read_confirmation_token
 
 
 def error(code, message):
@@ -61,3 +63,31 @@ class RegisterView(APIView):
             {"message": "Account created. Check your email to confirm it.", "userId": str(user.id)},
             status=201,
         )
+
+class ConfirmEmailView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request, token):
+        try:
+            data = read_confirmation_token(token)
+        except signing.SignatureExpired:
+            return error(404, "This confirmation link has expired.")
+        except signing.BadSignature:
+            return error(400, "This confirmation link is invalid.")
+
+        try:
+            user = User.objects.get(id=data["uid"])
+        except (User.DoesNotExist, KeyError):
+            return error(404, "Account not found.")
+
+        if user.is_verified:
+            return error(400, "This link has already been used.")
+
+        with transaction.atomic():
+            user.is_verified = True
+            user.save(update_fields=["is_verified"])
+            if user.role == User.Role.ALUMNI:
+                AlumniProfile.objects.get_or_create(user=user)
+
+        return Response({"message": "Account activated. You can now log in."})
