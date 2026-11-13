@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { apiRequest } from "../api";
 import Button from "../components/Button";
 import Card from "../components/Card";
@@ -15,7 +15,7 @@ export default function RegisterPage() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const navigate = useNavigate();
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -36,33 +36,12 @@ export default function RegisterPage() {
           graduationYear: Number(form.graduationYear),
         },
       });
-      setSuccess(true);
+      navigate("/check-email", { state: { email: form.email } });;
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }
-
-  if (success) {
-    return (
-      <main className="px-4 py-24">
-        <Card className="mx-auto w-full max-w-md text-center">
-          <h1 className="text-2xl font-bold">Check your email</h1>
-          <p className="mt-4 text-muted">
-            We sent a confirmation link to{" "}
-            <span className="font-medium text-text">{form.email}</span>. Open it to
-            activate your account, then log in.
-          </p>
-          <Link
-            to="/login"
-            className="mt-6 inline-block font-medium text-primary hover:underline"
-          >
-            Go to log in
-          </Link>
-        </Card>
-      </main>
-    );
   }
 
   return (
