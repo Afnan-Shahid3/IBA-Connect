@@ -5,11 +5,15 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db import transaction
 from django.core import signing
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.http import urlsafe_base64_decode
 
-from .serializers import UserSerializer, RegisterSerializer
+from .serializers import UserSerializer, RegisterSerializer, PasswordResetConfirmSerializer, PasswordResetRequestSerializer
 from .models import User, AlumniProfile
 from .utils import role_for_graduation_year
-from .emails import send_confirmation_email
+from .emails import send_confirmation_email, send_password_reset_email
 from .tokens import read_confirmation_token
 
 
@@ -91,3 +95,50 @@ class ConfirmEmailView(APIView):
                 AlumniProfile.objects.get_or_create(user=user)
 
         return Response({"message": "Account activated. You can now log in."})
+
+
+class PasswordResetRequestView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].strip().lower()
+
+        user = User.objects.filter(email=email, is_verified=True, is_active=True).first()
+        if user:
+            send_password_reset_email(user)
+
+        # Same answer whether or not the account exists
+        return Response(
+            {"message": "If an account exists for this email, a reset link has been sent."}
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            user_id = urlsafe_base64_decode(data["uid"]).decode()
+            user = User.objects.get(pk=user_id)
+        except (ValueError, TypeError, OverflowError, User.DoesNotExist, DjangoValidationError):
+            user = None
+
+        if user is None or not default_token_generator.check_token(user, data["token"]):
+            return error(400, "This reset link is invalid or has expired.")
+
+        try:
+            validate_password(data["password"], user)
+        except DjangoValidationError as e:
+            return error(400, " ".join(e.messages))
+
+        user.set_password(data["password"])
+        user.save(update_fields=["password"])
+        return Response({"message": "Password updated. You can now log in."})

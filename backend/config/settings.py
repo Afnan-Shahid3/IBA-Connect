@@ -180,3 +180,5 @@ CONFIRMATION_TOKEN_MAX_AGE = 60 * 60 * 24  # 24 hours
 
 # Emails print to the terminal for now. Switch to Gmail SMTP later.
 DEFAULT_FROM_EMAIL = "IBA Connect <noreply@ibaconnect.local>"
+
+PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links last 1 hour
