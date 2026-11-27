@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import AlumniOnly from "./AlumniOnly";
 import Button from "./Button";
 
 const linkButton =
@@ -17,7 +18,12 @@ export default function Navbar() {
         <div className="flex items-center gap-3">
           {token ? (
             <>
-              <span className="text-sm text-muted">{user?.name}</span>
+              <AlumniOnly>
+                <Link to="/postings/new" className={linkButton}>Post opportunity</Link>
+              </AlumniOnly>
+              <Link to="/profile" className="text-sm text-muted hover:text-text">
+                {user?.name}
+              </Link>
               <Button variant="secondary" onClick={logout}>
                 Log out
               </Button>

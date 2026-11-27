@@ -40,6 +40,38 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError(list(e.messages))
         return value
 
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    """Fields a user may change on their own profile (IC-13).
+
+    Email, role and graduation year are locked: role comes from the
+    graduation year, so letting users edit the year would let a student
+    turn themselves into an alumnus.
+    """
+
+    LOCKED_FIELDS = {"email", "role", "graduationYear", "id", "isConfirmed"}
+
+    # CharField trims spaces, so "   " counts as blank.
+    name = serializers.CharField(
+        source="full_name", max_length=150,
+        error_messages={"blank": "Name can't be empty."},
+    )
+    program = serializers.CharField(
+        max_length=100, error_messages={"blank": "Program can't be empty."},
+    )
+
+    class Meta:
+        model = User
+        fields = ["name", "program"]
+
+    def validate(self, attrs):
+        locked = self.LOCKED_FIELDS & set(self.initial_data)
+        if locked:
+            raise serializers.ValidationError(
+                f"These fields can't be changed: {', '.join(sorted(locked))}."
+            )
+        return attrs
+
+
 class PasswordResetRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()
 

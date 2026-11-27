@@ -166,6 +166,12 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
+    # Every endpoint needs a confirmed, logged in user unless the view says
+    # otherwise (the auth views use AllowAny). Missing or bad token -> 401.
+    "DEFAULT_PERMISSION_CLASSES": (
+        "rest_framework.permissions.IsAuthenticated",
+        "App.permissions.IsVerified",
+    ),
     "EXCEPTION_HANDLER": "App.exceptions.custom_exception_handler",
 }
 
