@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -7,11 +7,10 @@ import CheckEmailPage from "./pages/CheckEmailPage";
 import ConfirmEmailPage from "./pages/ConfirmEmailPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
-
-function ProtectedRoute({ children }) {
-  const { token } = useAuth();
-  return token ? children : <Navigate to="/login" replace />;
-}
+import ProfilePage from "./pages/ProfilePage";
+import CreatePostingPage from "./pages/CreatePostingPage";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { ROLES } from "./auth/roles";
 
 function HomePage() {
   const { user, logout } = useAuth();
@@ -35,6 +34,22 @@ export default function App() {
       <Route path="/confirm/:token" element={<ConfirmEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password/:uid/:token" element={<ResetPasswordPage />} />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <ProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/postings/new"
+        element={
+          <ProtectedRoute role={ROLES.ALUMNI}>
+            <CreatePostingPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/"
         element={

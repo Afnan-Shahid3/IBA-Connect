@@ -10,7 +10,10 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.http import urlsafe_base64_decode
 
-from .serializers import UserSerializer, RegisterSerializer, PasswordResetConfirmSerializer, PasswordResetRequestSerializer
+from .serializers import (
+    UserSerializer, RegisterSerializer, PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer, ProfileUpdateSerializer,
+)
 from .models import User, AlumniProfile
 from .utils import role_for_graduation_year
 from .emails import send_confirmation_email, send_password_reset_email
@@ -142,3 +145,20 @@ class PasswordResetConfirmView(APIView):
         user.set_password(data["password"])
         user.save(update_fields=["password"])
         return Response({"message": "Password updated. You can now log in."})
+
+class ProfileView(APIView):
+    """GET or PATCH the logged in user's own profile (IC-13).
+
+    Uses the default permissions: logged in and email confirmed.
+    """
+
+    def get(self, request):
+        return Response(UserSerializer(request.user).data)
+
+    def patch(self, request):
+        serializer = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(
+            {"message": "Profile updated.", "user": UserSerializer(request.user).data}
+        )
