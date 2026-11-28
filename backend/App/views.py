@@ -17,12 +17,14 @@ from .serializers import (
     UserSerializer, RegisterSerializer, PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer, ProfileUpdateSerializer,
     PostingSerializer, CompanySerializer,
-    PublicAlumniProfileSerializer, PublicUserSerializer
+    PublicAlumniProfileSerializer, PublicUserSerializer,
+    PostingCreateSerializer
 )
 from .models import User, AlumniProfile, Posting, Company
 from .utils import role_for_graduation_year
 from .emails import send_confirmation_email, send_password_reset_email
 from .tokens import read_confirmation_token
+from .permissions import IsAlumni
 import uuid
 
 
@@ -178,10 +180,24 @@ class PostingPagination(PageNumberPagination):
 ORDERING_FIELDS = {"createdAt": "created_at", "deadline": "deadline", "title": "title"}
 
 
-class PostingListView(generics.ListAPIView):
-    serializer_class = PostingSerializer
+class PostingListView(generics.ListCreateAPIView):
     pagination_class = PostingPagination
-    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), IsAlumni()]
+        return [IsAuthenticated()]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return PostingCreateSerializer
+        return PostingSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        posting = serializer.save(created_by=request.user)
+        return Response(PostingSerializer(posting).data, status=201)
 
     def get_queryset(self):
         params = self.request.query_params

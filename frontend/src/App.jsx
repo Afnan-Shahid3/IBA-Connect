@@ -12,6 +12,7 @@ import CreatePostingPage from "./pages/CreatePostingPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import BrowsePostingsPage from "./pages/BrowsePostingsPage";
 import PostingDetailPage from "./pages/PostingDetailPage";
+import AlumniOnly from "./components/AlumniOnly";
 import { ROLES } from "./auth/roles";
 
 function HomePage() {
@@ -74,6 +75,14 @@ export default function App() {
           <ProtectedRoute>
             <PostingDetailPage />
           </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/postings/new"
+        element={
+          <AlumniOnly>
+            <CreatePostingPage />
+          </AlumniOnly>
         }
       />
     </Routes>
