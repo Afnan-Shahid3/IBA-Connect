@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from datetime import date
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
@@ -141,3 +142,48 @@ class PublicUserSerializer(serializers.ModelSerializer):
             return None
         profile = getattr(obj, "alumni_profile", None)
         return PublicAlumniProfileSerializer(profile).data if profile else None
+
+
+class PostingCreateSerializer(serializers.ModelSerializer):
+    roleType = serializers.ChoiceField(choices=Posting.RoleType.choices, source="role_type")
+    externalUrl = serializers.URLField(
+        source="external_url", required=False, allow_null=True, allow_blank=True
+    )
+    companyId = serializers.UUIDField()
+
+    class Meta:
+        model = Posting
+        fields = [
+            "type", "title", "description", "requirements", "deadline",
+            "externalUrl", "roleType", "companyId",
+        ]
+
+    def validate_companyId(self, value):
+        try:
+            return Company.objects.get(pk=value)
+        except Company.DoesNotExist:
+            raise serializers.ValidationError("Company not found.")
+
+    def validate(self, attrs):
+        if attrs["type"] == Posting.Type.REFERRAL:
+            errors = {}
+            if not (attrs.get("requirements") or "").strip():
+                errors["requirements"] = "Required for Referral postings."
+            deadline = attrs.get("deadline")
+            if not deadline:
+                errors["deadline"] = "Required for Referral postings."
+            elif deadline < date.today():
+                errors["deadline"] = "Deadline cannot be in the past."
+            if errors:
+                raise serializers.ValidationError(errors)
+            attrs["external_url"] = None  # not used by Referral postings
+        else:
+            if not (attrs.get("external_url") or "").strip():
+                raise serializers.ValidationError({"externalUrl": "Required for Shared postings."})
+            attrs["requirements"] = None  # not used by Shared postings
+            attrs["deadline"] = None
+        return attrs
+
+    def create(self, validated_data):
+        validated_data["company"] = validated_data.pop("companyId")
+        return super().create(validated_data)
