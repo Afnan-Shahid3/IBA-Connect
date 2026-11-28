@@ -64,6 +64,9 @@ class Command(BaseCommand):
                 },
             )
             created += was_created
+            profile = alum.alumni_profile
+            profile.current_employer = companies["Acme Software"]
+            profile.save()
 
         self.stdout.write(self.style.SUCCESS(f"Done. {created} new postings created."))
         self.stdout.write("Test logins (password: SeedPass123!): seed.alumni@khi.iba.edu.pk, seed.student@khi.iba.edu.pk")
