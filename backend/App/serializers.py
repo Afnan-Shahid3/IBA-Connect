@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 
-from .models import User, Company, Posting
+from .models import User, Company, Posting, AlumniProfile
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -103,3 +103,41 @@ class PostingSerializer(serializers.ModelSerializer):
             "externalUrl", "roleType", "status", "company", "createdBy", "createdAt",
         ]
         read_only_fields = fields
+
+class PublicAlumniProfileSerializer(serializers.ModelSerializer):
+    currentEmployer = serializers.SerializerMethodField()
+    contactVisible = serializers.BooleanField(source="contact_visible", read_only=True)
+    whatsapp = serializers.SerializerMethodField()
+    linkedinUrl = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AlumniProfile
+        fields = ["currentEmployer", "contactVisible", "whatsapp", "linkedinUrl"]
+
+    def get_currentEmployer(self, obj):
+        c = obj.current_employer
+        return {"id": str(c.id), "name": c.name} if c else None
+
+    # Contact details are only shared when the alumnus has opted in
+    def get_whatsapp(self, obj):
+        return (obj.whatsapp or None) if obj.contact_visible else None
+
+    def get_linkedinUrl(self, obj):
+        return (obj.linkedin_url or None) if obj.contact_visible else None
+
+
+class PublicUserSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source="full_name", read_only=True)
+    graduationYear = serializers.IntegerField(source="graduation_year", read_only=True)
+    role = serializers.CharField(source="get_role_display", read_only=True)
+    alumniProfile = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ["id", "name", "program", "graduationYear", "role", "alumniProfile"]
+
+    def get_alumniProfile(self, obj):
+        if obj.role != User.Role.ALUMNI:
+            return None
+        profile = getattr(obj, "alumni_profile", None)
+        return PublicAlumniProfileSerializer(profile).data if profile else None

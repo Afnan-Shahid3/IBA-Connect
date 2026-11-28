@@ -63,6 +63,10 @@ class AlumniProfile(models.Model):
     whatsapp = models.CharField(max_length=30, blank=True)
     linkedin_url = models.URLField(blank=True)
 
+    current_employer = models.ForeignKey(
+    "Company", null=True, blank=True, on_delete=models.SET_NULL, related_name="alumni"
+)
+
     def __str__(self):
         return f"Alumni profile of {self.user.email}"
 

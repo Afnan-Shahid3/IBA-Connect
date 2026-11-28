@@ -16,7 +16,8 @@ from django.utils.http import urlsafe_base64_decode
 from .serializers import (
     UserSerializer, RegisterSerializer, PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer, ProfileUpdateSerializer,
-    PostingSerializer, CompanySerializer
+    PostingSerializer, CompanySerializer,
+    PublicAlumniProfileSerializer, PublicUserSerializer
 )
 from .models import User, AlumniProfile, Posting, Company
 from .utils import role_for_graduation_year
@@ -224,3 +225,16 @@ class CompanyListView(generics.ListAPIView):
         if search:
             qs = qs.filter(name__icontains=search)
         return qs
+
+class PostingDetailView(generics.RetrieveAPIView):
+    serializer_class = PostingSerializer
+    permission_classes = [IsAuthenticated]
+    queryset = Posting.objects.select_related("company")
+
+
+class PublicUserView(generics.RetrieveAPIView):
+    serializer_class = PublicUserSerializer
+    permission_classes = [IsAuthenticated]
+    queryset = User.objects.filter(is_active=True, is_verified=True).select_related(
+        "alumni_profile__current_employer"
+    )

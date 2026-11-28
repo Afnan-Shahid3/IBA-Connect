@@ -2,13 +2,16 @@ from django.urls import path
 
 from .views import (
     LoginView, RegisterView, ConfirmEmailView, PasswordResetConfirmView,
-    PasswordResetRequestView, ProfileView, PostingListView, CompanyListView
+    PasswordResetRequestView, ProfileView, PostingListView, CompanyListView,
+    PostingDetailView, PublicUserView
 )
 
 urlpatterns = [
     path("profile/", ProfileView.as_view()),
     path("postings/", PostingListView.as_view()),
     path("companies/", CompanyListView.as_view()),
+    path("postings/<str:pk>/", PostingDetailView.as_view()),
+    path("users/<str:pk>/", PublicUserView.as_view()),
     path("auth/login/", LoginView.as_view()),
     path("auth/register/", RegisterView.as_view()),
     path("auth/confirm/<str:token>/", ConfirmEmailView.as_view()),

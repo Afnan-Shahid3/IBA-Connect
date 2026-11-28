@@ -11,6 +11,7 @@ import ProfilePage from "./pages/ProfilePage";
 import CreatePostingPage from "./pages/CreatePostingPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import BrowsePostingsPage from "./pages/BrowsePostingsPage";
+import PostingDetailPage from "./pages/PostingDetailPage";
 import { ROLES } from "./auth/roles";
 
 function HomePage() {
@@ -64,6 +65,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <HomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/postings/:id"
+        element={
+          <ProtectedRoute>
+            <PostingDetailPage />
           </ProtectedRoute>
         }
       />
