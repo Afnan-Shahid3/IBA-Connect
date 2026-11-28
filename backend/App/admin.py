@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import User, AlumniProfile
+from .models import User, AlumniProfile, Company, Posting
 
 
 @admin.register(User)
@@ -22,3 +22,15 @@ class CustomUserAdmin(UserAdmin):
     )
 
 admin.site.register(AlumniProfile)
+
+@admin.register(Company)
+class CompanyAdmin(admin.ModelAdmin):
+    list_display = ("name", "industry")
+    search_fields = ("name",)
+
+
+@admin.register(Posting)
+class PostingAdmin(admin.ModelAdmin):
+    list_display = ("title", "company", "type", "role_type", "status", "created_at")
+    list_filter = ("type", "role_type", "status")
+    search_fields = ("title", "company__name")

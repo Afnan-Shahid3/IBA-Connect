@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 
-from .models import User
+from .models import User, Company, Posting
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -80,3 +80,26 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     uid = serializers.CharField()
     token = serializers.CharField()
     password = serializers.CharField(write_only=True)
+
+
+
+class CompanySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Company
+        fields = ["id", "name", "industry"]
+
+
+class PostingSerializer(serializers.ModelSerializer):
+    company = CompanySerializer(read_only=True)
+    roleType = serializers.CharField(source="role_type", read_only=True)
+    externalUrl = serializers.URLField(source="external_url", read_only=True)
+    createdBy = serializers.UUIDField(source="created_by_id", read_only=True)
+    createdAt = serializers.DateTimeField(source="created_at", read_only=True)
+
+    class Meta:
+        model = Posting
+        fields = [
+            "id", "type", "title", "description", "requirements", "deadline",
+            "externalUrl", "roleType", "status", "company", "createdBy", "createdAt",
+        ]
+        read_only_fields = fields

@@ -10,6 +10,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import ProfilePage from "./pages/ProfilePage";
 import CreatePostingPage from "./pages/CreatePostingPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import BrowsePostingsPage from "./pages/BrowsePostingsPage";
 import { ROLES } from "./auth/roles";
 
 function HomePage() {
@@ -34,6 +35,14 @@ export default function App() {
       <Route path="/confirm/:token" element={<ConfirmEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password/:uid/:token" element={<ResetPasswordPage />} />
+      <Route
+        path="/postings"
+        element={
+          <ProtectedRoute>
+            <BrowsePostingsPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/profile"
         element={

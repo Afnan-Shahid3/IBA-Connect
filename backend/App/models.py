@@ -65,3 +65,45 @@ class AlumniProfile(models.Model):
 
     def __str__(self):
         return f"Alumni profile of {self.user.email}"
+
+
+class Company(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=200, unique=True)
+    industry = models.CharField(max_length=100, null=True, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Posting(models.Model):
+    class Type(models.TextChoices):
+        REFERRAL = "Referral", "Referral"
+        SHARED = "Shared", "Shared"
+
+    class RoleType(models.TextChoices):
+        INTERNSHIP = "internship", "Internship"
+        FULLTIME = "fulltime", "Full-time"
+
+    class Status(models.TextChoices):
+        ACTIVE = "Active", "Active"
+        CLOSED = "Closed", "Closed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    type = models.CharField(max_length=10, choices=Type.choices)
+    title = models.CharField(max_length=200)
+    description = models.TextField()
+    requirements = models.TextField(null=True, blank=True)   # Referral only
+    deadline = models.DateField(null=True, blank=True)       # Referral only
+    external_url = models.URLField(null=True, blank=True)    # Shared only
+    role_type = models.CharField(max_length=12, choices=RoleType.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="postings")
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="postings")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.title} ({self.company.name})"
