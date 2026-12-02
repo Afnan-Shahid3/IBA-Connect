@@ -4,6 +4,7 @@ import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import Button from "../components/Button";
 import PostingCard from "../components/PostingCard";
+import CompanyPicker from "../components/CompanyPicker";
 
 const PAGE_SIZE = 10;
 
@@ -23,26 +24,20 @@ export default function BrowsePostingsPage() {
   const { token } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState(null);
-  const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const company = searchParams.get("company") || "";
+  const companyName = searchParams.get("companyName") || "";
   const roleType = searchParams.get("roleType") || "";
   const type = searchParams.get("type") || "";
   const page = Number(searchParams.get("page") || 1);
 
   // Values in the form; they only reach the URL when Search is clicked
-  const [draft, setDraft] = useState({ company, roleType, type });
+  const [draft, setDraft] = useState({ company, companyName, roleType, type });
   useEffect(() => {
-    setDraft({ company, roleType, type });
-  }, [company, roleType, type]);
-
-  useEffect(() => {
-    apiRequest("/companies/?pageSize=50", { token })
-      .then((result) => setCompanies(result.results))
-      .catch(() => {}); // the dropdown just stays at "All companies"
-  }, [token]);
+    setDraft({ company, companyName, roleType, type });
+  }, [company, companyName, roleType, type]);
 
   useEffect(() => {
     let ignore = false;
@@ -88,18 +83,14 @@ export default function BrowsePostingsPage() {
         <form onSubmit={applyFilters} className="mx-auto max-w-5xl px-4 py-8">
           <h1 className="text-2xl font-bold">Browse postings</h1>
           <div className="mt-5 grid items-end gap-4 md:grid-cols-[1fr_1fr_1fr_auto]">
-            <FilterField label="Company">
-              <select
-                className={selectClass}
-                value={draft.company}
-                onChange={(e) => setDraft({ ...draft, company: e.target.value })}
-              >
-                <option value="">All companies</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </FilterField>
+            <CompanyPicker
+              label="Company"
+              labelClassName="text-xs font-semibold uppercase tracking-wide text-text"
+              value={draft.company ? { id: draft.company, name: draft.companyName } : null}
+              onChange={(c) =>
+                setDraft({ ...draft, company: c?.id ?? "", companyName: c?.name ?? "" })
+              }
+            />
 
             <FilterField label="Role type">
               <select
