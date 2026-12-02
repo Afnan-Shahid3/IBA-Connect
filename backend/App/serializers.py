@@ -187,3 +187,15 @@ class PostingCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data["company"] = validated_data.pop("companyId")
         return super().create(validated_data)
+
+
+class CompanyCreateSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(max_length=200)
+    industry = serializers.CharField(
+        max_length=100, required=False, allow_null=True, allow_blank=True
+    )
+
+    class Meta:
+        model = Company
+        fields = ["id", "name", "industry"]
+        read_only_fields = ["id"]

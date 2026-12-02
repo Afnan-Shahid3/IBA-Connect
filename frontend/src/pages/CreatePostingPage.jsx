@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
@@ -7,11 +7,12 @@ import Card from "../components/Card";
 import Input from "../components/Input";
 import Select from "../components/Select";
 import Textarea from "../components/Textarea";
+import CompanyPicker from "../components/CompanyPicker";
 
 const EMPTY = {
   type: "Referral",
   title: "",
-  companyId: "",
+  company: null,
   roleType: "",
   description: "",
   requirements: "",
@@ -23,18 +24,12 @@ export default function CreatePostingPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
-  const [companies, setCompanies] = useState([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const isReferral = form.type === "Referral";
   const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 
-  useEffect(() => {
-    apiRequest("/companies/?pageSize=50", { token })
-      .then((result) => setCompanies(result.results))
-      .catch((err) => setError(err.message));
-  }, [token]);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -42,6 +37,10 @@ export default function CreatePostingPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!form.company) {
+      setError("Select a company.");
+      return;
+    }
     setError("");
     setSubmitting(true);
 
@@ -51,7 +50,7 @@ export default function CreatePostingPage() {
       title: form.title.trim(),
       description: form.description.trim(),
       roleType: form.roleType,
-      companyId: form.companyId,
+      companyId: form.company.id,
       ...(isReferral
         ? { requirements: form.requirements.trim(), deadline: form.deadline }
         : { externalUrl: form.externalUrl.trim() }),
@@ -106,21 +105,11 @@ export default function CreatePostingPage() {
           />
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <Select
-              label="Company"
-              name="companyId"
-              value={form.companyId}
-              onChange={handleChange}
-              required
-            >
-              <option value="">Select a company</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-
+            <CompanyPicker
+              value={form.company}
+              onChange={(company) => setForm({ ...form, company })}
+              allowAdd
+            />
             <Select
               label="Role type"
               name="roleType"

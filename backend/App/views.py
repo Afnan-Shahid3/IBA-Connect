@@ -18,10 +18,10 @@ from .serializers import (
     PasswordResetRequestSerializer, ProfileUpdateSerializer,
     PostingSerializer, CompanySerializer,
     PublicAlumniProfileSerializer, PublicUserSerializer,
-    PostingCreateSerializer
+    PostingCreateSerializer, CompanyCreateSerializer
 )
 from .models import User, AlumniProfile, Posting, Company
-from .utils import role_for_graduation_year
+from .utils import role_for_graduation_year, find_similar_company
 from .emails import send_confirmation_email, send_password_reset_email
 from .tokens import read_confirmation_token
 from .permissions import IsAlumni
@@ -230,10 +230,12 @@ class PostingListView(generics.ListCreateAPIView):
         prefix = "-" if ordering.startswith("-") else ""
         return qs.order_by(prefix + field, "id")  # "id" keeps pages stable
 
-class CompanyListView(generics.ListAPIView):
-    serializer_class = CompanySerializer
+class CompanyListView(generics.ListCreateAPIView):
     pagination_class = PostingPagination
     permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        return CompanyCreateSerializer if self.request.method == "POST" else CompanySerializer
 
     def get_queryset(self):
         qs = Company.objects.all()
@@ -241,6 +243,19 @@ class CompanyListView(generics.ListAPIView):
         if search:
             qs = qs.filter(name__icontains=search)
         return qs
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        similar = find_similar_company(serializer.validated_data["name"])
+        if similar:
+            return error(
+                409,
+                f'A similar company already exists: "{similar.name}". Select it instead of adding a new one.',
+            )
+        company = serializer.save(industry=serializer.validated_data.get("industry") or None)
+        return Response(CompanySerializer(company).data, status=201)
+
 
 class PostingDetailView(generics.RetrieveAPIView):
     serializer_class = PostingSerializer
