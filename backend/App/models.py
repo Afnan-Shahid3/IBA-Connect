@@ -111,3 +111,44 @@ class Posting(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.company.name})"
+
+class Application(models.Model):
+    """A user's application to a posting (IC-25, IC-26).
+
+    Who keeps the status up to date depends on the posting type:
+    Shared   -> the applicant (they apply on the company's own site)
+    Referral -> the alumnus who posted it (IC-27)
+    """
+
+    class Status(models.TextChoices):
+        APPLIED = "Applied", "Applied"
+        INTERVIEWING = "Interviewing", "Interviewing"
+        OFFER = "Offer", "Offer"
+        REJECTED = "Rejected", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    posting = models.ForeignKey(Posting, on_delete=models.CASCADE, related_name="applications")
+    applicant = models.ForeignKey(User, on_delete=models.CASCADE, related_name="applications")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.APPLIED)
+    cover_note = models.TextField(blank=True)  # Referral only, optional
+    created_at = models.DateTimeField(default=timezone.now)
+    status_updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-status_updated_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["posting", "applicant"], name="one_application_per_posting"
+            )
+        ]
+
+    @property
+    def tracked_by(self):
+        return "student" if self.posting.type == Posting.Type.SHARED else "alumni"
+
+    def set_status(self, status):
+        self.status = status
+        self.status_updated_at = timezone.now()
+
+    def __str__(self):
+        return f"{self.applicant.email} -> {self.posting.title} ({self.status})"

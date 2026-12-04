@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 
-from .models import User, Company, Posting, AlumniProfile
+from .models import Application, User, Company, Posting, AlumniProfile
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -199,3 +199,38 @@ class CompanyCreateSerializer(serializers.ModelSerializer):
         model = Company
         fields = ["id", "name", "industry"]
         read_only_fields = ["id"]
+
+
+class ApplicationPostingSerializer(serializers.ModelSerializer):
+    company = serializers.CharField(source="company.name", read_only=True)
+
+    class Meta:
+        model = Posting
+        fields = ["id", "title", "type", "status", "company"]
+        read_only_fields = fields
+
+
+class ApplicationSerializer(serializers.ModelSerializer):
+    posting = ApplicationPostingSerializer(read_only=True)
+    coverNote = serializers.CharField(source="cover_note", read_only=True)
+    trackedBy = serializers.CharField(source="tracked_by", read_only=True)
+    appliedAt = serializers.DateTimeField(source="created_at", read_only=True)
+    statusUpdatedAt = serializers.DateTimeField(source="status_updated_at", read_only=True)
+
+    class Meta:
+        model = Application
+        fields = ["id", "posting", "status", "coverNote", "trackedBy", "appliedAt", "statusUpdatedAt"]
+        read_only_fields = fields
+
+
+class ApplyRequestSerializer(serializers.Serializer):
+    coverNote = serializers.CharField(
+        max_length=1000, required=False, allow_blank=True, default=""
+    )
+
+
+class ApplicationStatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=Application.Status.choices,
+        error_messages={"invalid_choice": "Status must be Applied, Interviewing, Offer or Rejected."},
+    )

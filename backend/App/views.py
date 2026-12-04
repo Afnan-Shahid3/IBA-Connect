@@ -6,7 +6,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from datetime import date
 from django.core import signing
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
@@ -18,9 +19,10 @@ from .serializers import (
     PasswordResetRequestSerializer, ProfileUpdateSerializer,
     PostingSerializer, CompanySerializer,
     PublicAlumniProfileSerializer, PublicUserSerializer,
-    PostingCreateSerializer, CompanyCreateSerializer
+    PostingCreateSerializer, CompanyCreateSerializer,
+    ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer,
 )
-from .models import User, AlumniProfile, Posting, Company
+from .models import User, AlumniProfile, Posting, Company, Application
 from .utils import role_for_graduation_year, find_similar_company
 from .emails import send_confirmation_email, send_password_reset_email
 from .tokens import read_confirmation_token
@@ -269,3 +271,121 @@ class PublicUserView(generics.RetrieveAPIView):
     queryset = User.objects.filter(is_active=True, is_verified=True).select_related(
         "alumni_profile__current_employer"
     )
+
+
+def _parse_uuid(value):
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        return None
+
+
+class ApplyView(APIView):
+    """POST /postings/<id>/apply/ : record an application (IC-25).
+
+    Referral postings take an optional cover note. For Shared postings this
+    records that the student went to the company's site to apply.
+    Uses the default permissions: logged in and email confirmed.
+    """
+
+    def post(self, request, pk):
+        posting_id = _parse_uuid(pk)
+        posting = Posting.objects.filter(pk=posting_id).first() if posting_id else None
+        if posting is None:
+            return error(404, "Posting not found.")
+
+        if posting.created_by_id == request.user.pk:
+            return error(403, "You can't apply to your own posting.")
+        if posting.status == Posting.Status.CLOSED:
+            return error(400, "This posting is closed.")
+        if posting.type == Posting.Type.REFERRAL and posting.deadline and posting.deadline < date.today():
+            return error(400, "The deadline for this posting has passed.")
+        if Application.objects.filter(posting=posting, applicant=request.user).exists():
+            return error(409, "You have already applied to this posting.")
+
+        serializer = ApplyRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        cover_note = ""
+        if posting.type == Posting.Type.REFERRAL:
+            cover_note = serializer.validated_data["coverNote"].strip()
+
+        try:
+            with transaction.atomic():
+                application = Application.objects.create(
+                    posting=posting, applicant=request.user, cover_note=cover_note
+                )
+        except IntegrityError:  # two clicks at the same moment
+            return error(409, "You have already applied to this posting.")
+
+        return Response(ApplicationSerializer(application).data, status=201)
+
+
+class MyApplicationListView(generics.ListAPIView):
+    """GET /applications/ : the logged in user's own applications.
+
+    Optional filters: ?posting=<id> and ?status=Applied|Interviewing|Offer|Rejected
+    """
+
+    serializer_class = ApplicationSerializer
+    pagination_class = PostingPagination
+
+    def get_queryset(self):
+        qs = Application.objects.filter(applicant=self.request.user).select_related(
+            "posting__company"
+        )
+        params = self.request.query_params
+
+        posting = params.get("posting")
+        if posting:
+            if _parse_uuid(posting) is None:
+                raise ValidationError({"posting": "Must be a valid posting id."})
+            qs = qs.filter(posting_id=posting)
+
+        status = params.get("status")
+        if status:
+            if status not in Application.Status.values:
+                raise ValidationError({"status": "Must be Applied, Interviewing, Offer or Rejected."})
+            qs = qs.filter(status=status)
+
+        return qs
+
+
+class ApplicationDetailView(APIView):
+    """GET or PATCH /applications/<id>/ (IC-26).
+
+    Only the applicant can see or change it, and only on Shared postings.
+    On Referral postings the alumnus who posted it updates the status (IC-27).
+    """
+
+    def get_application(self, pk):
+        app_id = _parse_uuid(pk)
+        if app_id is None:
+            return None
+        return Application.objects.select_related("posting__company").filter(pk=app_id).first()
+
+    def get(self, request, pk):
+        application = self.get_application(pk)
+        if application is None:
+            return error(404, "Application not found.")
+        if application.applicant_id != request.user.pk:
+            return error(403, "You can only view your own applications.")
+        return Response(ApplicationSerializer(application).data)
+
+    def patch(self, request, pk):
+        application = self.get_application(pk)
+        if application is None:
+            return error(404, "Application not found.")
+        if application.applicant_id != request.user.pk:
+            return error(403, "Only the applicant can change this status.")
+        if application.posting.type == Posting.Type.REFERRAL:
+            return error(403, "On Referral postings, the alumnus who posted it updates the status.")
+
+        serializer = ApplicationStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        new_status = serializer.validated_data["status"]
+
+        if new_status != application.status:
+            application.set_status(new_status)
+            application.save(update_fields=["status", "status_updated_at"])
+
+        return Response(ApplicationSerializer(application).data)

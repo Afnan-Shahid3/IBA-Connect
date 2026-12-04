@@ -4,6 +4,7 @@ import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import Button from "../components/Button";
 import Card from "../components/Card";
+import ApplyCard from "../components/ApplyCard";
 
 const ROLE_LABELS = { internship: "Internship", fulltime: "Full-time" };
 
@@ -78,11 +79,6 @@ export default function PostingDetailPage() {
   const deadlinePassed = isReferral && posting.deadline && posting.deadline < today;
   const canApply = !isClosed && !deadlinePassed;
 
-  function openExternal() {
-    // Later: call POST /postings/{id}/apply/ first, so the click is tracked
-    window.open(posting.externalUrl, "_blank", "noopener,noreferrer");
-  }
-
   return (
     <main className="mx-auto grid w-full max-w-[1600px] gap-8 px-6 py-10 lg:grid-cols-[1fr_24rem] lg:px-16">
       <article>
@@ -138,40 +134,13 @@ export default function PostingDetailPage() {
       </article>
 
       <aside className="flex flex-col gap-4">
-        <Card>
-          <h2 className="text-lg font-bold">Apply</h2>
-          {!canApply ? (
-            <p className="mt-3 text-sm text-muted">
-              {isClosed ? "This posting is closed." : "The deadline for this posting has passed."}
-            </p>
-          ) : isReferral ? (
-            <>
-              <p className="mt-3 text-sm text-muted">
-                Send an in-app application, with an optional cover note, to the alumnus who
-                posted this.
-              </p>
-              <Button className="mt-4 w-full" disabled>
-                Apply
-              </Button>
-              <p className="mt-2 text-xs text-muted">
-                In-app applications arrive with the Applications feature.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="mt-3 text-sm text-muted">
-                This role is applied for on the company's own site. It opens in a new tab.
-              </p>
-              <Button
-                className="mt-4 w-full"
-                disabled={!isSafeUrl(posting.externalUrl)}
-                onClick={openExternal}
-              >
-                Apply on external site
-              </Button>
-            </>
-          )}
-        </Card>
+        <ApplyCard
+          posting={posting}
+          canApply={canApply}
+          closedMessage={
+            isClosed ? "This posting is closed." : "The deadline for this posting has passed."
+          }
+        />
 
         <Card>
           <h2 className="text-lg font-bold">Posted by</h2>
