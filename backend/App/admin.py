@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import User, AlumniProfile, Company, Posting
+from .models import Application, User, AlumniProfile, Company, Posting
 
 
 @admin.register(User)
@@ -34,3 +34,10 @@ class PostingAdmin(admin.ModelAdmin):
     list_display = ("title", "company", "type", "role_type", "status", "created_at")
     list_filter = ("type", "role_type", "status")
     search_fields = ("title", "company__name")
+
+
+@admin.register(Application)
+class ApplicationAdmin(admin.ModelAdmin):
+    list_display = ("applicant", "posting", "status", "created_at", "status_updated_at")
+    list_filter = ("status", "posting__type")
+    search_fields = ("applicant__email", "posting__title")
