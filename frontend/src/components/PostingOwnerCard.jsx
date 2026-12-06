@@ -19,7 +19,7 @@ export default function PostingOwnerCard({ posting, onChange }) {
     setError("");
     setBusy(true);
     try {
-      const updated = await apiRequest(`/postings/${posting.id}/close/`, { method: "POST", token });
+      const updated = await apiRequest(`/postings/${posting.id}/close/`, { method: "PATCH", token });
       onChange(updated);
     } catch (err) {
       setError(err.message);

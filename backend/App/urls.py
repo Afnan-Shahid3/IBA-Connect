@@ -4,12 +4,13 @@ from .views import (
     LoginView, RegisterView, ConfirmEmailView, PasswordResetConfirmView,
     PasswordResetRequestView, ProfileView, PostingListView, CompanyListView,
     PostingDetailView, ClosePostingView, PublicUserView,
-    ApplyView, MyApplicationListView, ApplicationDetailView,
+    ApplyView, MyApplicationListView, ApplicationDetailView, MyPostingListView
 )
 
 urlpatterns = [
     path("profile/", ProfileView.as_view()),
     path("postings/", PostingListView.as_view()),
+    path("postings/mine/", MyPostingListView.as_view()),
     path("companies/", CompanyListView.as_view()),
     path("postings/<str:pk>/", PostingDetailView.as_view()),
     path("postings/<str:pk>/apply/", ApplyView.as_view()),
@@ -22,4 +23,6 @@ urlpatterns = [
     path("auth/confirm/<str:token>/", ConfirmEmailView.as_view()),
     path("auth/password-reset/", PasswordResetRequestView.as_view()),
     path("auth/password-reset/confirm/", PasswordResetConfirmView.as_view()),
+
+
 ]

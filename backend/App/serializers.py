@@ -257,3 +257,21 @@ class ApplicationStatusSerializer(serializers.Serializer):
         choices=Application.Status.choices,
         error_messages={"invalid_choice": "Status must be Applied, Interviewing, Offer or Rejected."},
     )
+
+class MyPostingSerializer(serializers.ModelSerializer):
+    roleType = serializers.CharField(source="role_type", read_only=True)
+    createdAt = serializers.DateTimeField(source="created_at", read_only=True)
+    company = serializers.SerializerMethodField()
+    applicationCount = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Posting
+        fields = ["id", "type", "title", "roleType", "status", "deadline",
+                  "company", "applicationCount", "createdAt"]
+
+    def get_company(self, obj):
+        return {"id": obj.company_id, "name": obj.company.name}
+
+    def get_applicationCount(self, obj):
+        # Referral only; Shared applications are self-tracked, so null
+        return obj.application_total if obj.type == Posting.Type.REFERRAL else None
