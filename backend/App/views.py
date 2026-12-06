@@ -13,6 +13,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.http import urlsafe_base64_decode
+from django.db.models import Count
 
 from .serializers import (
     UserSerializer, RegisterSerializer, PasswordResetConfirmSerializer,
@@ -20,7 +21,7 @@ from .serializers import (
     PostingSerializer, CompanySerializer,
     PublicAlumniProfileSerializer, PublicUserSerializer,
     PostingCreateSerializer, PostingUpdateSerializer, CompanyCreateSerializer,
-    ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer,
+    ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer, MyPostingSerializer,
 )
 from .models import User, AlumniProfile, Posting, Company, Application
 from .utils import role_for_graduation_year, find_similar_company
@@ -232,6 +233,33 @@ class PostingListView(generics.ListCreateAPIView):
         prefix = "-" if ordering.startswith("-") else ""
         return qs.order_by(prefix + field, "id")  # "id" keeps pages stable
 
+class MyPostingListView(generics.ListAPIView):
+    serializer_class = MyPostingSerializer
+    permission_classes = [IsAuthenticated, IsAlumni]
+    pagination_class = PostingPagination
+
+    def get_queryset(self):
+        params = self.request.query_params
+        qs = (
+            Posting.objects.filter(created_by=self.request.user)
+            .select_related("company")
+            .annotate(application_total=Count("applications"))
+        )
+
+        status = params.get("status")
+        if status:
+            if status not in Posting.Status.values:
+                raise ValidationError({"status": "Must be Active or Closed."})
+            qs = qs.filter(status=status)
+
+        posting_type = params.get("type")
+        if posting_type:
+            if posting_type not in Posting.Type.values:
+                raise ValidationError({"type": "Must be Referral or Shared."})
+            qs = qs.filter(type=posting_type)
+
+        return qs.order_by("-created_at", "id")
+
 class CompanyListView(generics.ListCreateAPIView):
     pagination_class = PostingPagination
     permission_classes = [IsAuthenticated]
@@ -306,13 +334,13 @@ class PostingDetailView(APIView):
 
 
 class ClosePostingView(APIView):
-    """POST /postings/<id>/close/ (IC-20)
+    """PATCH /postings/<id>/close/ (IC-20)
 
     Closing hides the posting from browsing but keeps the record,
     so existing applications are not lost. Only the author can close it.
     """
 
-    def post(self, request, pk):
+    def patch(self, request, pk):
         posting = get_posting(pk)
         if posting is None:
             return error(404, "Posting not found.")
