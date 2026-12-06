@@ -19,7 +19,7 @@ from .serializers import (
     PasswordResetRequestSerializer, ProfileUpdateSerializer,
     PostingSerializer, CompanySerializer,
     PublicAlumniProfileSerializer, PublicUserSerializer,
-    PostingCreateSerializer, CompanyCreateSerializer,
+    PostingCreateSerializer, PostingUpdateSerializer, CompanyCreateSerializer,
     ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer,
 )
 from .models import User, AlumniProfile, Posting, Company, Application
@@ -259,10 +259,70 @@ class CompanyListView(generics.ListCreateAPIView):
         return Response(CompanySerializer(company).data, status=201)
 
 
-class PostingDetailView(generics.RetrieveAPIView):
-    serializer_class = PostingSerializer
+def get_posting(pk):
+    posting_id = _parse_uuid(pk)
+    if posting_id is None:
+        return None
+    return Posting.objects.select_related("company").filter(pk=posting_id).first()
+
+
+class PostingDetailView(APIView):
+    """GET, PUT or DELETE /postings/<id>/
+
+    Anyone logged in can view a posting.
+    Only the alumnus who created it can edit it (IC-19) or delete it (IC-20).
+    Everyone else gets a 403.
+    """
+
     permission_classes = [IsAuthenticated]
-    queryset = Posting.objects.select_related("company")
+
+    def get(self, request, pk):
+        posting = get_posting(pk)
+        if posting is None:
+            return error(404, "Posting not found.")
+        return Response(PostingSerializer(posting).data)
+
+    def put(self, request, pk):
+        posting = get_posting(pk)
+        if posting is None:
+            return error(404, "Posting not found.")
+        if posting.created_by_id != request.user.pk:
+            return error(403, "You can only edit your own postings.")
+
+        serializer = PostingUpdateSerializer(posting, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        posting = serializer.save()
+        return Response(PostingSerializer(posting).data)
+
+    def delete(self, request, pk):
+        posting = get_posting(pk)
+        if posting is None:
+            return error(404, "Posting not found.")
+        if posting.created_by_id != request.user.pk:
+            return error(403, "You can only delete your own postings.")
+
+        posting.delete()
+        return Response(status=204)
+
+
+class ClosePostingView(APIView):
+    """POST /postings/<id>/close/ (IC-20)
+
+    Closing hides the posting from browsing but keeps the record,
+    so existing applications are not lost. Only the author can close it.
+    """
+
+    def post(self, request, pk):
+        posting = get_posting(pk)
+        if posting is None:
+            return error(404, "Posting not found.")
+        if posting.created_by_id != request.user.pk:
+            return error(403, "You can only close your own postings.")
+
+        if posting.status != Posting.Status.CLOSED:
+            posting.status = Posting.Status.CLOSED
+            posting.save(update_fields=["status"])
+        return Response(PostingSerializer(posting).data)
 
 
 class PublicUserView(generics.RetrieveAPIView):

@@ -3,7 +3,7 @@ from django.urls import path
 from .views import (
     LoginView, RegisterView, ConfirmEmailView, PasswordResetConfirmView,
     PasswordResetRequestView, ProfileView, PostingListView, CompanyListView,
-    PostingDetailView, PublicUserView,
+    PostingDetailView, ClosePostingView, PublicUserView,
     ApplyView, MyApplicationListView, ApplicationDetailView,
 )
 
@@ -13,6 +13,7 @@ urlpatterns = [
     path("companies/", CompanyListView.as_view()),
     path("postings/<str:pk>/", PostingDetailView.as_view()),
     path("postings/<str:pk>/apply/", ApplyView.as_view()),
+    path("postings/<str:pk>/close/", ClosePostingView.as_view()),
     path("applications/", MyApplicationListView.as_view()),
     path("applications/<str:pk>/", ApplicationDetailView.as_view()),
     path("users/<str:pk>/", PublicUserView.as_view()),
