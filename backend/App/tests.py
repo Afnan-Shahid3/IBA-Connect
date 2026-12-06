@@ -273,3 +273,106 @@ class SharedStatusTests(TestCase):
 
     def test_status_change_needs_login(self):
         self.assertEqual(APIClient().patch(self.url, {"status": "Offer"}).status_code, 401)
+
+
+# ---------------------------------------------------------------------------
+# IC-19 alumni can edit their own posting
+# IC-20 alumni can close or delete their own posting
+# ---------------------------------------------------------------------------
+class PostingOwnerTests(TestCase):
+    def setUp(self):
+        self.author = make_user("author@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.other = make_user("other@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.student = make_user("student2@khi.iba.edu.pk", User.Role.STUDENT)
+        self.client = client_for(self.author)
+        self.posting = make_posting(self.author, Posting.Type.REFERRAL)
+
+    def url(self, posting=None):
+        return f"/api/v1/postings/{(posting or self.posting).id}/"
+
+    def edit_body(self, **changes):
+        body = {
+            "type": "Referral",
+            "title": "New title",
+            "description": "New description",
+            "requirements": "Django",
+            "deadline": str(date.today() + timedelta(days=14)),
+            "roleType": "fulltime",
+            "companyId": str(self.posting.company_id),
+        }
+        body.update(changes)
+        return body
+
+    # IC-19 -----------------------------------------------------------------
+    def test_author_can_edit(self):
+        res = self.client.put(self.url(), self.edit_body(), format="json")
+        self.assertEqual(res.status_code, 200)
+        self.posting.refresh_from_db()
+        self.assertEqual(self.posting.title, "New title")
+        self.assertEqual(self.posting.role_type, "fulltime")
+
+    def test_edit_is_validated(self):
+        res = self.client.put(self.url(), self.edit_body(requirements=""), format="json")
+        self.assertEqual(res.status_code, 400)
+        res = self.client.put(
+            self.url(), self.edit_body(deadline=str(date.today() - timedelta(days=1))), format="json"
+        )
+        self.assertEqual(res.status_code, 400)
+        self.posting.refresh_from_db()
+        self.assertEqual(self.posting.title, "Referral role")  # nothing saved
+
+    def test_old_past_deadline_can_be_kept(self):
+        old = date.today() - timedelta(days=3)
+        Posting.objects.filter(pk=self.posting.pk).update(deadline=old)
+        res = self.client.put(self.url(), self.edit_body(deadline=str(old)), format="json")
+        self.assertEqual(res.status_code, 200)
+
+    def test_type_cannot_be_changed(self):
+        res = self.client.put(
+            self.url(), self.edit_body(type="Shared", externalUrl="https://x.com"), format="json"
+        )
+        self.assertEqual(res.status_code, 400)
+
+    def test_other_alumni_cannot_edit(self):
+        res = client_for(self.other).put(self.url(), self.edit_body(), format="json")
+        self.assertEqual(res.status_code, 403)
+
+    def test_student_cannot_edit(self):
+        res = client_for(self.student).put(self.url(), self.edit_body(), format="json")
+        self.assertEqual(res.status_code, 403)
+
+    # IC-20 -----------------------------------------------------------------
+    def test_author_can_close_and_record_is_kept(self):
+        res = self.client.post(self.url() + "close/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["status"], "Closed")
+        self.assertTrue(Posting.objects.filter(pk=self.posting.pk).exists())
+
+        browse = self.client.get("/api/v1/postings/")
+        ids = [p["id"] for p in browse.data["results"]]
+        self.assertNotIn(str(self.posting.id), ids)
+
+        # still viewable by direct link
+        self.assertEqual(self.client.get(self.url()).status_code, 200)
+
+    def test_other_alumni_cannot_close(self):
+        res = client_for(self.other).post(self.url() + "close/")
+        self.assertEqual(res.status_code, 403)
+        self.posting.refresh_from_db()
+        self.assertEqual(self.posting.status, "Active")
+
+    def test_author_can_delete(self):
+        res = self.client.delete(self.url())
+        self.assertEqual(res.status_code, 204)
+        self.assertFalse(Posting.objects.filter(pk=self.posting.pk).exists())
+
+    def test_other_alumni_cannot_delete(self):
+        res = client_for(self.other).delete(self.url())
+        self.assertEqual(res.status_code, 403)
+        self.assertTrue(Posting.objects.filter(pk=self.posting.pk).exists())
+
+    def test_unknown_posting(self):
+        bad = "/api/v1/postings/not-a-uuid/"
+        self.assertEqual(self.client.put(bad, self.edit_body(), format="json").status_code, 404)
+        self.assertEqual(self.client.delete(bad).status_code, 404)
+        self.assertEqual(self.client.post(bad + "close/").status_code, 404)

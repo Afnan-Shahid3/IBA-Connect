@@ -70,6 +70,14 @@ export default function App() {
         }
       />
       <Route
+        path="/postings/:id/edit"
+        element={
+          <ProtectedRoute role={ROLES.ALUMNI}>
+            <CreatePostingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/postings/:id"
         element={
           <ProtectedRoute>

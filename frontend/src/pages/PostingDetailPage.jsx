@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import ApplyCard from "../components/ApplyCard";
+import PostingOwnerCard from "../components/PostingOwnerCard";
 
 const ROLE_LABELS = { internship: "Internship", fulltime: "Full-time" };
 
@@ -24,7 +25,7 @@ function InitialTile({ text, className = "" }) {
 
 export default function PostingDetailPage() {
   const { id } = useParams();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const navigate = useNavigate();
   const [posting, setPosting] = useState(null);
   const [poster, setPoster] = useState(null);
@@ -78,6 +79,7 @@ export default function PostingDetailPage() {
   const isClosed = posting.status === "Closed";
   const deadlinePassed = isReferral && posting.deadline && posting.deadline < today;
   const canApply = !isClosed && !deadlinePassed;
+  const isOwner = user?.id === posting.createdBy;
 
   return (
     <main className="mx-auto grid w-full max-w-[1600px] gap-8 px-6 py-10 lg:grid-cols-[1fr_24rem] lg:px-16">
@@ -134,6 +136,8 @@ export default function PostingDetailPage() {
       </article>
 
       <aside className="flex flex-col gap-4">
+        {isOwner && <PostingOwnerCard posting={posting} onChange={setPosting} />}
+
         <ApplyCard
           posting={posting}
           canApply={canApply}

@@ -172,7 +172,8 @@ class PostingCreateSerializer(serializers.ModelSerializer):
             deadline = attrs.get("deadline")
             if not deadline:
                 errors["deadline"] = "Required for Referral postings."
-            elif deadline < date.today():
+            # When editing (IC-19), keeping the old deadline is fine even if it passed
+            elif deadline < date.today() and deadline != getattr(self.instance, "deadline", None):
                 errors["deadline"] = "Deadline cannot be in the past."
             if errors:
                 raise serializers.ValidationError(errors)
@@ -187,6 +188,28 @@ class PostingCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data["company"] = validated_data.pop("companyId")
         return super().create(validated_data)
+
+
+class PostingUpdateSerializer(PostingCreateSerializer):
+    """Edit an existing posting (IC-19).
+
+    Same fields and checks as creating one, except:
+    - the type (Referral/Shared) can't be changed, since applications are
+      already tracked based on it
+    - an old deadline that is already in the past can be kept as it is
+    """
+
+    def validate(self, attrs):
+        posting = self.instance
+        if attrs.get("type", posting.type) != posting.type:
+            raise serializers.ValidationError({"type": "Posting type can't be changed."})
+        attrs["type"] = posting.type
+
+        return super().validate(attrs)
+
+    def update(self, instance, validated_data):
+        validated_data["company"] = validated_data.pop("companyId")
+        return super(PostingCreateSerializer, self).update(instance, validated_data)
 
 
 class CompanyCreateSerializer(serializers.ModelSerializer):
