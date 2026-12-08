@@ -3,6 +3,7 @@ from django.contrib.auth.models import (
 )
 from django.db import models
 from django.utils import timezone
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 import uuid
 
@@ -169,3 +170,27 @@ class Application(models.Model):
 
     def __str__(self):
         return f"{self.applicant.email} -> {self.posting.title} ({self.status})"
+
+class Review(models.Model):
+    """A company review (IC-30, FR17).
+
+    The reviewer is stored for moderation only and is never returned
+    by the API (NFR4).
+    """
+
+    RATING_VALIDATORS = [MinValueValidator(1), MaxValueValidator(5)]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="reviews")
+    reviewer = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reviews")
+    culture_rating = models.PositiveSmallIntegerField(validators=RATING_VALIDATORS)
+    learning_rating = models.PositiveSmallIntegerField(validators=RATING_VALIDATORS)
+    compensation_rating = models.PositiveSmallIntegerField(validators=RATING_VALIDATORS)
+    comment = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Review of {self.company.name} ({self.created_at:%Y-%m-%d})"

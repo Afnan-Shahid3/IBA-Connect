@@ -509,3 +509,78 @@ class StatusEmailTests(TestCase):
         self.patch(self.alumni, self.ref_app, "Offer")
         self.patch(self.alumni, self.ref_app, "Rejected")     # 400, Offer is final
         self.assertEqual(len(mail.outbox), 1)
+
+# ---------------------------------------------------------------------------
+# IC-30 submit a company review
+# ---------------------------------------------------------------------------
+from .models import Review  # noqa: E402
+
+
+class ReviewTests(TestCase):
+    def setUp(self):
+        self.student = make_user("reviewer@khi.iba.edu.pk", User.Role.STUDENT)
+        self.alumni = make_user("reviewer.alum@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.company = Company.objects.create(name="Review Co")
+        self.url = "/api/v1/reviews/"
+
+    def body(self, **changes):
+        body = {
+            "companyId": str(self.company.id),
+            "cultureRating": 4,
+            "learningRating": 5,
+            "compensationRating": 3,
+            "comment": "Good mentors.",
+        }
+        body.update(changes)
+        return body
+
+    def post(self, body, user=None):
+        return client_for(user or self.student).post(self.url, body, format="json")
+
+    def test_student_and_alumni_can_review(self):
+        for user in [self.student, self.alumni]:
+            res = self.post(self.body(), user)
+            self.assertEqual(res.status_code, 201)
+        self.assertEqual(Review.objects.filter(company=self.company).count(), 2)
+
+    def test_response_matches_doc_and_hides_reviewer(self):
+        res = self.post(self.body())
+        self.assertEqual(
+            set(res.data),
+            {"id", "companyId", "cultureRating", "learningRating",
+             "compensationRating", "comment", "createdAt"},
+        )
+        self.assertEqual(str(res.data["companyId"]), str(self.company.id))
+        # stored internally for moderation
+        self.assertEqual(Review.objects.get().reviewer, self.student)
+
+    def test_comment_is_optional(self):
+        body = self.body()
+        del body["comment"]
+        res = self.post(body)
+        self.assertEqual(res.status_code, 201)
+        self.assertIsNone(res.data["comment"])
+        self.assertIsNone(self.post(self.body(comment="   ")).data["comment"])
+
+    def test_missing_rating_is_400(self):
+        for field in ["cultureRating", "learningRating", "compensationRating", "companyId"]:
+            body = self.body()
+            del body[field]
+            self.assertEqual(self.post(body).status_code, 400, field)
+
+    def test_rating_out_of_range_is_400(self):
+        for value in [0, 6, "abc"]:
+            self.assertEqual(self.post(self.body(cultureRating=value)).status_code, 400)
+        self.assertEqual(Review.objects.count(), 0)
+
+    def test_unknown_company_is_404(self):
+        res = self.post(self.body(companyId=str(self.student.id)))
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(self.post(self.body(companyId="not-a-uuid")).status_code, 400)
+
+    def test_same_user_can_review_again(self):
+        self.assertEqual(self.post(self.body()).status_code, 201)
+        self.assertEqual(self.post(self.body()).status_code, 201)
+
+    def test_needs_login(self):
+        self.assertEqual(APIClient().post(self.url, self.body(), format="json").status_code, 401)
