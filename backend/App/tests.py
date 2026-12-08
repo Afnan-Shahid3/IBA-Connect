@@ -584,3 +584,54 @@ class ReviewTests(TestCase):
 
     def test_needs_login(self):
         self.assertEqual(APIClient().post(self.url, self.body(), format="json").status_code, 401)
+
+# ---------------------------------------------------------------------------
+# IC-31 view reviews for a company
+# ---------------------------------------------------------------------------
+from django.utils import timezone  # noqa: E402
+
+
+class CompanyDetailTests(TestCase):
+    def setUp(self):
+        self.user = make_user("viewer@khi.iba.edu.pk", User.Role.STUDENT)
+        self.company = Company.objects.create(name="Detail Co", industry="Software")
+        self.other = Company.objects.create(name="Other Co")
+        now = timezone.now()
+        self.old = self.review(self.company, now - timedelta(days=2), "Older")
+        self.new = self.review(self.company, now, "Newer")
+        self.review(self.other, now, "Not this company")
+
+    def review(self, company, created_at, comment):
+        return Review.objects.create(
+            company=company, reviewer=self.user, culture_rating=4, learning_rating=5,
+            compensation_rating=3, comment=comment, created_at=created_at,
+        )
+
+    def get(self, company_id, client=None):
+        return (client or client_for(self.user)).get(f"/api/v1/companies/{company_id}/")
+
+    def test_company_with_reviews_newest_first(self):
+        res = self.get(self.company.id)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["name"], "Detail Co")
+        self.assertEqual(res.data["industry"], "Software")
+        self.assertEqual([r["comment"] for r in res.data["reviews"]], ["Newer", "Older"])
+
+    def test_reviews_never_show_the_reviewer(self):
+        review = self.get(self.company.id).data["reviews"][0]
+        self.assertEqual(
+            set(review),
+            {"id", "companyId", "cultureRating", "learningRating",
+             "compensationRating", "comment", "createdAt"},
+        )
+
+    def test_company_without_reviews(self):
+        empty = Company.objects.create(name="Empty Co")
+        self.assertEqual(self.get(empty.id).data["reviews"], [])
+
+    def test_unknown_company_is_404(self):
+        self.assertEqual(self.get(self.user.id).status_code, 404)
+        self.assertEqual(self.get("not-a-uuid").status_code, 404)
+
+    def test_needs_login(self):
+        self.assertEqual(self.get(self.company.id, client=APIClient()).status_code, 401)

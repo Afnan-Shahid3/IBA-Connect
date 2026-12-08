@@ -22,7 +22,7 @@ from .serializers import (
     PublicAlumniProfileSerializer, PublicUserSerializer,
     PostingCreateSerializer, PostingUpdateSerializer, CompanyCreateSerializer,
     ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer, MyPostingSerializer,
-    ManagedApplicationSerializer, ReviewCreateSerializer, ReviewSerializer
+    ManagedApplicationSerializer, ReviewCreateSerializer, ReviewSerializer, CompanyDetailSerializer
 )
 from .models import User, AlumniProfile, Posting, Company, Application, Review
 from .utils import role_for_graduation_year, find_similar_company
@@ -588,3 +588,17 @@ class ReviewCreateView(APIView):
             comment=(data.get("comment") or "").strip() or None,
         )
         return Response(ReviewSerializer(review).data, status=201)
+
+class CompanyDetailView(APIView):
+    """GET /companies/<id>/ : company profile page (IC-31, FR18).
+
+    Built fresh from current data on every request, so any company in the
+    database has a page without anything being made per company.
+    """
+
+    def get(self, request, pk):
+        company_id = _parse_uuid(pk)
+        company = Company.objects.filter(pk=company_id).first() if company_id else None
+        if company is None:
+            return error(404, "Company not found.")
+        return Response(CompanyDetailSerializer(company).data)

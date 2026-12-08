@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import Button from "../components/Button";
@@ -8,6 +8,7 @@ import CompanyPicker from "../components/CompanyPicker";
 import Textarea from "../components/Textarea";
 
 // IC-30 (wireframe page 15): any user can review any company.
+// Opened from a company page (IC-31) the company comes pre-filled.
 const RATINGS = [
   { key: "cultureRating", label: "Culture" },
   { key: "learningRating", label: "Learning experience" },
@@ -52,11 +53,27 @@ function RatingPicker({ label, value, onChange, error }) {
 export default function WriteReviewPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const companyId = searchParams.get("companyId");
+
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [submittedFor, setSubmittedFor] = useState(null); // company name after success
+
+  // Pre-fill the company when coming from its page
+  useEffect(() => {
+    if (!companyId) return;
+    let ignore = false;
+    apiRequest(`/companies/${companyId}/`, { token })
+      .then(({ id, name, industry }) => {
+        if (!ignore) setForm((f) => ({ ...f, company: { id, name, industry } }));
+      })
+      .catch(() => {}); // unknown id: the user just picks the company themselves
+    return () => {
+      ignore = true;
+    };
+  }, [companyId, token]);
 
   function validate() {
     const found = {};
@@ -88,11 +105,9 @@ export default function WriteReviewPage() {
           comment: form.comment.trim() || null,
         },
       });
-      setSubmittedFor(form.company.name);
-      setForm(EMPTY);
+      navigate(`/companies/${form.company.id}`, { state: { reviewPosted: true } });
     } catch (err) {
       setServerError(err.message);
-    } finally {
       setBusy(false);
     }
   }
@@ -101,63 +116,47 @@ export default function WriteReviewPage() {
     <main className="mx-auto w-full max-w-[1600px] px-6 py-10 lg:px-16">
       <Card className="mx-auto w-full max-w-2xl">
         <h1 className="text-3xl font-bold uppercase">Write a review</h1>
-        <p className="mt-2 text-sm text-muted">
-          Your name is never shown with your review.
-        </p>
+        <p className="mt-2 text-sm text-muted">Your name is never shown with your review.</p>
 
-        {submittedFor ? (
-          <div className="mt-6 flex flex-col items-start gap-4">
-            <p role="status">
-              Thanks! Your review of <span className="font-semibold">{submittedFor}</span> is published.
-            </p>
-            <div className="flex gap-3">
-              <Button onClick={() => setSubmittedFor(null)}>Write another</Button>
-              <Button variant="secondary" onClick={() => navigate("/postings")}>
-                Browse postings
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-6">
-            <div>
-              <CompanyPicker
-                value={form.company}
-                onChange={(company) => setForm({ ...form, company })}
-                allowAdd
-              />
-              {errors.company && <p className="mt-1 text-sm text-error">{errors.company}</p>}
-            </div>
-
-            {RATINGS.map(({ key, label }) => (
-              <RatingPicker
-                key={key}
-                label={label}
-                value={form[key]}
-                onChange={(n) => setForm({ ...form, [key]: n })}
-                error={errors[key]}
-              />
-            ))}
-
-            <Textarea
-              label="Comment (optional)"
-              value={form.comment}
-              onChange={(e) => setForm({ ...form, comment: e.target.value })}
-              error={errors.comment}
-              maxLength={2000}
+        <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-6">
+          <div>
+            <CompanyPicker
+              value={form.company}
+              onChange={(company) => setForm({ ...form, company })}
+              allowAdd
             />
+            {errors.company && <p className="mt-1 text-sm text-error">{errors.company}</p>}
+          </div>
 
-            {serverError && <p role="alert" className="text-sm text-error">{serverError}</p>}
+          {RATINGS.map(({ key, label }) => (
+            <RatingPicker
+              key={key}
+              label={label}
+              value={form[key]}
+              onChange={(n) => setForm({ ...form, [key]: n })}
+              error={errors[key]}
+            />
+          ))}
 
-            <div className="flex justify-end gap-3">
-              <Button variant="secondary" onClick={() => navigate(-1)} disabled={busy}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? "Submitting..." : "Submit"}
-              </Button>
-            </div>
-          </form>
-        )}
+          <Textarea
+            label="Comment (optional)"
+            value={form.comment}
+            onChange={(e) => setForm({ ...form, comment: e.target.value })}
+            error={errors.comment}
+            maxLength={2000}
+          />
+
+          {serverError && <p role="alert" className="text-sm text-error">{serverError}</p>}
+
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => navigate(-1)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Submitting..." : "Submit"}
+            </Button>
+          </div>
+        </form>
       </Card>
     </main>
   );

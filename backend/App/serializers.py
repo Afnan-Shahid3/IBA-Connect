@@ -334,3 +334,19 @@ class ReviewSerializer(serializers.ModelSerializer):
         fields = ["id", "companyId", "cultureRating", "learningRating",
                   "compensationRating", "comment", "createdAt"]
         read_only_fields = fields
+
+class CompanyDetailSerializer(serializers.ModelSerializer):
+    """GET /companies/{id}/ : the company profile page (IC-31, FR18).
+
+    averageRatings is added by IC-33 and alumni by IC-36.
+    """
+
+    reviews = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Company
+        fields = ["id", "name", "industry", "reviews"]
+
+    def get_reviews(self, obj):
+        # Newest first; ReviewSerializer never includes the reviewer (NFR4)
+        return ReviewSerializer(obj.reviews.order_by("-created_at"), many=True).data
