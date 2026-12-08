@@ -2,117 +2,23 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import { formatDate } from "../applicationStatus";
 import Button from "../components/Button";
+import Card from "../components/Card";
 import Select from "../components/Select";
+import StatusSelect from "../components/StatusSelect";
 
-// IC-27: the alumnus updates applicant status on their own Referral postings.
+// IC-27 (wireframe page 18): the alumnus updates applicant status on their Referral postings.
 const PAGE_SIZE = 10;
-const FORWARD = ["Applied", "Interviewing", "Offer"];
-const TERMINAL = ["Offer", "Rejected"];
 
-const badge =
-  "inline-block rounded border border-border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide";
-
-// Same rules as the backend: forward only, Rejected from any open stage.
-function nextStatuses(current) {
-  if (TERMINAL.includes(current)) return [];
-  return [...FORWARD.slice(FORWARD.indexOf(current) + 1), "Rejected"];
-}
-
-function formatDate(value) {
-  return new Date(value).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function ApplicationRow({ application, token, onUpdated }) {
-  const options = nextStatuses(application.status);
-  const [choice, setChoice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [showNote, setShowNote] = useState(false);
-
-  async function save() {
-    setBusy(true);
-    setError("");
-    try {
-      const updated = await apiRequest(`/applications/${application.id}/status/`, {
-        method: "PATCH",
-        body: { status: choice },
-        token,
-      });
-      setChoice("");
-      onUpdated(application.id, updated);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const { applicant, posting } = application;
-
+function Avatar({ name }) {
   return (
-    <tr className="border-b border-border align-top last:border-b-0">
-      <td className="px-4 py-4">
-        <p className="font-semibold">{applicant.name}</p>
-        <p className="text-sm text-muted">{applicant.email}</p>
-        <p className="text-sm text-muted">
-          {[applicant.program, applicant.graduationYear].filter(Boolean).join(" · ")}
-        </p>
-      </td>
-      <td className="px-4 py-4">
-        <p className="font-medium">{posting.title}</p>
-        <p className="text-sm text-muted">{posting.company}</p>
-      </td>
-      <td className="px-4 py-4 text-sm">{formatDate(application.appliedAt)}</td>
-      <td className="px-4 py-4 text-sm">
-        {application.coverNote ? (
-          <>
-            <button
-              type="button"
-              className="text-primary hover:underline"
-              onClick={() => setShowNote((v) => !v)}
-            >
-              {showNote ? "Hide note" : "View note"}
-            </button>
-            {showNote && (
-              <p className="mt-2 max-w-xs whitespace-pre-wrap text-muted">{application.coverNote}</p>
-            )}
-          </>
-        ) : (
-          <span className="text-muted">—</span>
-        )}
-      </td>
-      <td className="px-4 py-4">
-        <span className={badge}>{application.status}</span>
-      </td>
-      <td className="px-4 py-4">
-        {options.length === 0 ? (
-          <span className="text-sm text-muted">Final</span>
-        ) : (
-          <div className="flex items-end gap-2">
-            <Select
-              aria-label={`New status for ${applicant.name}`}
-              value={choice}
-              onChange={(e) => setChoice(e.target.value)}
-              disabled={busy}
-            >
-              <option value="">Change to...</option>
-              {options.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </Select>
-            <Button onClick={save} disabled={!choice || busy}>
-              {busy ? "Saving..." : "Update"}
-            </Button>
-          </div>
-        )}
-        {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
-      </td>
-    </tr>
+    <span
+      aria-hidden="true"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-background text-sm font-semibold"
+    >
+      {name?.[0]?.toUpperCase() || "?"}
+    </span>
   );
 }
 
@@ -126,6 +32,7 @@ export default function ManageApplicationsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [noteFor, setNoteFor] = useState(null); // application whose cover note is open
 
   // Referral postings for the filter dropdown
   useEffect(() => {
@@ -155,11 +62,11 @@ export default function ManageApplicationsPage() {
     setSearchParams(value ? { postingId: value } : {});
   }
 
-  function handleUpdated(id, updated) {
+  function handleUpdated(updated) {
     setData((current) => ({
       ...current,
       results: current.results.map((a) =>
-        a.id === id
+        a.id === updated.id
           ? { ...a, status: updated.status, statusUpdatedAt: updated.statusUpdatedAt }
           : a
       ),
@@ -170,25 +77,22 @@ export default function ManageApplicationsPage() {
 
   return (
     <main className="mx-auto w-full max-w-[1600px] px-6 py-8 lg:px-16">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Manage applications</h1>
-          <p className="mt-1 text-sm text-muted">
-            Applicants to your Referral postings. Status only moves forward; Offer and Rejected are final.
-          </p>
-        </div>
-        <Select
-          label="Posting"
-          value={postingId}
-          onChange={(e) => changePosting(e.target.value)}
-          className="w-72"
-        >
-          <option value="">All Referral postings</option>
-          {postings.map((p) => (
-            <option key={p.id} value={p.id}>{p.title}</option>
-          ))}
-        </Select>
-      </div>
+      <h1 className="text-3xl font-bold uppercase">Manage applications</h1>
+      <p className="mt-2 text-sm text-muted">
+        Applicants to your Referral postings. Status only moves forward; Offer and Rejected are final.
+      </p>
+
+      <Select
+        label="Filter by posting"
+        value={postingId}
+        onChange={(e) => changePosting(e.target.value)}
+        className="mt-6 w-full max-w-md"
+      >
+        <option value="">All Referral postings</option>
+        {postings.map((p) => (
+          <option key={p.id} value={p.id}>{p.title}</option>
+        ))}
+      </Select>
 
       {loading && <p className="mt-6 text-muted">Loading applications...</p>}
       {!loading && error && <p role="alert" className="mt-6 text-error">{error}</p>}
@@ -201,19 +105,43 @@ export default function ManageApplicationsPage() {
         <>
           <div className="mt-6 overflow-x-auto rounded-card border border-border bg-surface">
             <table className="w-full text-left">
-              <thead className="border-b border-border text-xs font-semibold uppercase tracking-wide">
+              <thead className="border-b border-border bg-background text-xs font-semibold uppercase tracking-wide">
                 <tr>
                   <th className="px-4 py-3">Applicant</th>
                   <th className="px-4 py-3">Posting</th>
-                  <th className="px-4 py-3">Applied</th>
                   <th className="px-4 py-3">Cover note</th>
+                  <th className="px-4 py-3">Applied on</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Update</th>
                 </tr>
               </thead>
               <tbody>
                 {data.results.map((a) => (
-                  <ApplicationRow key={a.id} application={a} token={token} onUpdated={handleUpdated} />
+                  <tr key={a.id} className="border-b border-border align-middle last:border-b-0">
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={a.applicant.name} />
+                        <div>
+                          <p className="font-semibold">{a.applicant.name}</p>
+                          <p className="text-sm text-muted">{a.applicant.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <p className="font-medium">{a.posting.title}</p>
+                      <p className="text-sm text-muted">{a.posting.company}</p>
+                    </td>
+                    <td className="px-4 py-4">
+                      {a.coverNote ? (
+                        <Button variant="secondary" onClick={() => setNoteFor(a)}>View</Button>
+                      ) : (
+                        <span className="text-sm text-muted">None</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-4 text-sm">{formatDate(a.appliedAt)}</td>
+                    <td className="px-4 py-4">
+                      <StatusSelect application={a} token={token} onUpdated={handleUpdated} />
+                    </td>
+                  </tr>
                 ))}
               </tbody>
             </table>
@@ -229,6 +157,19 @@ export default function ManageApplicationsPage() {
             </Button>
           </nav>
         </>
+      )}
+
+      {noteFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-text/40 px-4">
+          <Card className="w-full max-w-lg">
+            <h2 className="text-lg font-semibold">Cover note from {noteFor.applicant.name}</h2>
+            <p className="text-sm text-muted">{noteFor.posting.title}</p>
+            <p className="mt-4 max-h-80 overflow-y-auto whitespace-pre-wrap text-sm">{noteFor.coverNote}</p>
+            <div className="mt-5 flex justify-end">
+              <Button variant="secondary" onClick={() => setNoteFor(null)}>Close</Button>
+            </div>
+          </Card>
+        </div>
       )}
     </main>
   );
