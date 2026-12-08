@@ -343,7 +343,7 @@ class PostingOwnerTests(TestCase):
 
     # IC-20 -----------------------------------------------------------------
     def test_author_can_close_and_record_is_kept(self):
-        res = self.client.post(self.url() + "close/")
+        res = self.client.patch(self.url() + "close/")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data["status"], "Closed")
         self.assertTrue(Posting.objects.filter(pk=self.posting.pk).exists())
@@ -356,7 +356,7 @@ class PostingOwnerTests(TestCase):
         self.assertEqual(self.client.get(self.url()).status_code, 200)
 
     def test_other_alumni_cannot_close(self):
-        res = client_for(self.other).post(self.url() + "close/")
+        res = client_for(self.other).patch(self.url() + "close/")
         self.assertEqual(res.status_code, 403)
         self.posting.refresh_from_db()
         self.assertEqual(self.posting.status, "Active")
@@ -375,4 +375,137 @@ class PostingOwnerTests(TestCase):
         bad = "/api/v1/postings/not-a-uuid/"
         self.assertEqual(self.client.put(bad, self.edit_body(), format="json").status_code, 404)
         self.assertEqual(self.client.delete(bad).status_code, 404)
-        self.assertEqual(self.client.post(bad + "close/").status_code, 404)
+        self.assertEqual(self.client.patch(bad + "close/").status_code, 404)
+
+
+# ---------------------------------------------------------------------------
+# IC-27 alumni update applicant status on Referral postings
+# ---------------------------------------------------------------------------
+class StatusUpdateTests(TestCase):
+    def setUp(self):
+        self.alumni = make_user("owner@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.other_alumni = make_user("other27@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.student = make_user("applicant@khi.iba.edu.pk", User.Role.STUDENT)
+        self.referral = make_posting(self.alumni, Posting.Type.REFERRAL)
+        self.shared = make_posting(self.alumni, Posting.Type.SHARED)
+        self.ref_app = Application.objects.create(posting=self.referral, applicant=self.student)
+        self.shared_app = Application.objects.create(posting=self.shared, applicant=self.student)
+
+    def patch(self, user, app, status):
+        return client_for(user).patch(
+            f"/api/v1/applications/{app.id}/status/", {"status": status}, format="json"
+        )
+
+    def test_owner_updates_referral_status(self):
+        res = self.patch(self.alumni, self.ref_app, "Interviewing")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["status"], "Interviewing")
+        self.ref_app.refresh_from_db()
+        self.assertEqual(self.ref_app.status, "Interviewing")
+
+    def test_applicant_updates_shared_status(self):
+        self.assertEqual(self.patch(self.student, self.shared_app, "Offer").status_code, 200)
+
+    def test_wrong_people_get_403(self):
+        self.assertEqual(self.patch(self.student, self.ref_app, "Offer").status_code, 403)
+        self.assertEqual(self.patch(self.other_alumni, self.ref_app, "Offer").status_code, 403)
+        self.assertEqual(self.patch(self.alumni, self.shared_app, "Offer").status_code, 403)
+
+    def test_stages_can_be_skipped(self):
+        self.assertEqual(self.patch(self.alumni, self.ref_app, "Offer").status_code, 200)
+
+    def test_backward_move_is_400(self):
+        self.patch(self.alumni, self.ref_app, "Interviewing")
+        self.assertEqual(self.patch(self.alumni, self.ref_app, "Applied").status_code, 400)
+
+    def test_rejected_from_open_stage(self):
+        self.patch(self.alumni, self.ref_app, "Interviewing")
+        self.assertEqual(self.patch(self.alumni, self.ref_app, "Rejected").status_code, 200)
+
+    def test_terminal_statuses_are_final(self):
+        self.patch(self.alumni, self.ref_app, "Offer")
+        self.assertEqual(self.patch(self.alumni, self.ref_app, "Rejected").status_code, 400)
+        self.patch(self.student, self.shared_app, "Rejected")
+        self.assertEqual(self.patch(self.student, self.shared_app, "Interviewing").status_code, 400)
+
+    def test_unknown_status_and_application(self):
+        self.assertEqual(self.patch(self.alumni, self.ref_app, "Hired").status_code, 400)
+        res = client_for(self.alumni).patch(
+            f"/api/v1/applications/{self.alumni.id}/status/", {"status": "Offer"}, format="json"
+        )
+        self.assertEqual(res.status_code, 404)
+
+
+class ManageApplicationsTests(TestCase):
+    def setUp(self):
+        self.alumni = make_user("owner28@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.other = make_user("someone@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.student = make_user("stud28@khi.iba.edu.pk", User.Role.STUDENT)
+        self.ref1 = make_posting(self.alumni, Posting.Type.REFERRAL)
+        self.ref2 = make_posting(self.alumni, Posting.Type.REFERRAL, title="Second")
+        shared = make_posting(self.alumni, Posting.Type.SHARED)
+        others = make_posting(self.other, Posting.Type.REFERRAL)
+        for posting in [self.ref1, self.ref2, shared, others]:
+            Application.objects.create(posting=posting, applicant=self.student)
+        self.url = "/api/v1/applications/manage/"
+
+    def test_only_my_referral_applications(self):
+        res = client_for(self.alumni).get(self.url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["count"], 2)
+        self.assertEqual(res.data["results"][0]["applicant"]["email"], self.student.email)
+
+    def test_filter_by_posting(self):
+        res = client_for(self.alumni).get(f"{self.url}?postingId={self.ref1.id}")
+        self.assertEqual(res.data["count"], 1)
+        self.assertEqual(client_for(self.alumni).get(f"{self.url}?postingId=bad").status_code, 400)
+
+    def test_students_get_403(self):
+        self.assertEqual(client_for(self.student).get(self.url).status_code, 403)
+
+    def test_mine_has_can_update(self):
+        res = client_for(self.student).get("/api/v1/applications/mine/")
+        self.assertEqual(res.status_code, 200)
+        flags = {r["posting"]["type"]: r["canUpdate"] for r in res.data["results"]}
+        self.assertEqual(flags, {"Referral": False, "Shared": True})
+
+
+# ---------------------------------------------------------------------------
+# IC-28 email the applicant when an alumnus changes a Referral status
+# ---------------------------------------------------------------------------
+from django.core import mail  # noqa: E402
+
+
+class StatusEmailTests(TestCase):
+    def setUp(self):
+        self.alumni = make_user("mailer@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.student = make_user("mailee@khi.iba.edu.pk", User.Role.STUDENT)
+        self.ref_app = Application.objects.create(
+            posting=make_posting(self.alumni, Posting.Type.REFERRAL), applicant=self.student
+        )
+        self.shared_app = Application.objects.create(
+            posting=make_posting(self.alumni, Posting.Type.SHARED), applicant=self.student
+        )
+
+    def patch(self, user, app, status):
+        with self.captureOnCommitCallbacks(execute=True):
+            return client_for(user).patch(
+                f"/api/v1/applications/{app.id}/status/", {"status": status}, format="json"
+            )
+
+    def test_referral_change_emails_applicant(self):
+        self.assertEqual(self.patch(self.alumni, self.ref_app, "Interviewing").status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.student.email])
+        self.assertIn("Interviewing", mail.outbox[0].body)
+
+    def test_shared_self_update_sends_nothing(self):
+        self.patch(self.student, self.shared_app, "Offer")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_no_email_when_rejected_or_unchanged(self):
+        self.patch(self.alumni, self.ref_app, "Applied")      # same status
+        self.patch(self.student, self.ref_app, "Offer")       # 403
+        self.patch(self.alumni, self.ref_app, "Offer")
+        self.patch(self.alumni, self.ref_app, "Rejected")     # 400, Offer is final
+        self.assertEqual(len(mail.outbox), 1)

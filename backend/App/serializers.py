@@ -239,10 +239,41 @@ class ApplicationSerializer(serializers.ModelSerializer):
     trackedBy = serializers.CharField(source="tracked_by", read_only=True)
     appliedAt = serializers.DateTimeField(source="created_at", read_only=True)
     statusUpdatedAt = serializers.DateTimeField(source="status_updated_at", read_only=True)
+    # The applicant only updates the status themselves on Shared postings
+    canUpdate = serializers.SerializerMethodField()
 
     class Meta:
         model = Application
-        fields = ["id", "posting", "status", "coverNote", "trackedBy", "appliedAt", "statusUpdatedAt"]
+        fields = ["id", "posting", "status", "coverNote", "trackedBy", "canUpdate",
+                  "appliedAt", "statusUpdatedAt"]
+        read_only_fields = fields
+
+    def get_canUpdate(self, obj):
+        return obj.posting.type == Posting.Type.SHARED
+
+
+class ApplicantSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source="full_name", read_only=True)
+    graduationYear = serializers.IntegerField(source="graduation_year", read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "name", "email", "program", "graduationYear"]
+        read_only_fields = fields
+
+
+class ManagedApplicationSerializer(serializers.ModelSerializer):
+    """An application to one of the alumnus's own Referral postings (IC-27)."""
+
+    posting = ApplicationPostingSerializer(read_only=True)
+    applicant = ApplicantSerializer(read_only=True)
+    coverNote = serializers.CharField(source="cover_note", read_only=True)
+    appliedAt = serializers.DateTimeField(source="created_at", read_only=True)
+    statusUpdatedAt = serializers.DateTimeField(source="status_updated_at", read_only=True)
+
+    class Meta:
+        model = Application
+        fields = ["id", "posting", "applicant", "status", "coverNote", "appliedAt", "statusUpdatedAt"]
         read_only_fields = fields
 
 

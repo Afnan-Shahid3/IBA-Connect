@@ -14,6 +14,7 @@ import BrowsePostingsPage from "./pages/BrowsePostingsPage";
 import PostingDetailPage from "./pages/PostingDetailPage";
 import AlumniOnly from "./components/AlumniOnly";
 import MyPostingsPage from "./pages/MyPostingsPage";
+import ManageApplicationsPage from "./pages/ManageApplicationsPage";
 import { ROLES } from "./auth/roles";
 
 function HomePage() {
@@ -100,6 +101,16 @@ export default function App() {
           <ProtectedRoute>
             <AlumniOnly>
               <MyPostingsPage />
+            </AlumniOnly>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/applications/manage"
+        element={
+          <ProtectedRoute>
+            <AlumniOnly>
+              <ManageApplicationsPage />
             </AlumniOnly>
           </ProtectedRoute>
         }

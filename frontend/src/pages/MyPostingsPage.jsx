@@ -103,7 +103,19 @@ export default function MyPostingsPage() {
                     </td>
                     <td className="px-4 py-4"><span className={badge}>{p.type}</span></td>
                     <td className="px-4 py-4"><span className={badge}>{p.status}</span></td>
-                    <td className="px-4 py-4">{p.applicationCount ?? "—"}</td>
+                    <td className="px-4 py-4">
+                      {p.applicationCount == null ? (
+                        "—"
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/applications/manage?postingId=${p.id}`)}
+                          className="text-primary hover:underline"
+                        >
+                          {p.applicationCount}
+                        </button>
+                      )}
+                    </td>
                     <td className="px-4 py-4">
                       {p.status === "Active" ? (
                         <div className="flex gap-2">
