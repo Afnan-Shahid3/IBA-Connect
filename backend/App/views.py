@@ -22,13 +22,17 @@ from .serializers import (
     PublicAlumniProfileSerializer, PublicUserSerializer,
     PostingCreateSerializer, PostingUpdateSerializer, CompanyCreateSerializer,
     ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer, MyPostingSerializer,
+    ManagedApplicationSerializer,
 )
 from .models import User, AlumniProfile, Posting, Company, Application
 from .utils import role_for_graduation_year, find_similar_company
-from .emails import send_confirmation_email, send_password_reset_email
+from .emails import send_confirmation_email, send_password_reset_email, send_status_change_email
 from .tokens import read_confirmation_token
 from .permissions import IsAlumni
+import logging
 import uuid
+
+logger = logging.getLogger(__name__)
 
 
 def error(code, message):
@@ -477,3 +481,84 @@ class ApplicationDetailView(APIView):
             application.save(update_fields=["status", "status_updated_at"])
 
         return Response(ApplicationSerializer(application).data)
+
+
+class ManageApplicationListView(generics.ListAPIView):
+    """GET /applications/manage/ : applications to my Referral postings (IC-27).
+
+    Alumni only. Shared postings are left out because applicants track those
+    themselves. Optional filter: ?postingId=<id>
+    """
+
+    serializer_class = ManagedApplicationSerializer
+    permission_classes = [IsAuthenticated, IsAlumni]
+    pagination_class = PostingPagination
+
+    def get_queryset(self):
+        qs = Application.objects.filter(
+            posting__created_by=self.request.user,
+            posting__type=Posting.Type.REFERRAL,
+        ).select_related("posting__company", "applicant")
+
+        posting_id = self.request.query_params.get("postingId")
+        if posting_id:
+            if _parse_uuid(posting_id) is None:
+                raise ValidationError({"postingId": "Must be a valid posting id."})
+            qs = qs.filter(posting_id=posting_id)
+
+        return qs
+
+
+class ApplicationStatusView(APIView):
+    """PATCH /applications/<id>/status/ (IC-27)
+
+    Allowed for the applicant on Shared postings and for the alumnus who
+    made the posting on Referral postings. Status only moves forward
+    (Applied > Interviewing > Offer, stages may be skipped), Rejected can come
+    from any open stage, and Offer and Rejected are final.
+    """
+
+    def patch(self, request, pk):
+        app_id = _parse_uuid(pk)
+        application = (
+            Application.objects.select_related("posting__company", "applicant")
+            .filter(pk=app_id).first() if app_id else None
+        )
+        if application is None:
+            return error(404, "Application not found.")
+
+        posting = application.posting
+        if posting.type == Posting.Type.SHARED:
+            allowed = application.applicant_id == request.user.pk
+        else:
+            allowed = posting.created_by_id == request.user.pk
+        if not allowed:
+            return error(403, "You can't update the status of this application.")
+
+        serializer = ApplicationStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        new_status = serializer.validated_data["status"]
+
+        problem = application.transition_error(new_status)
+        if problem:
+            return error(400, problem)
+
+        if new_status != application.status:
+            application.set_status(new_status)
+            application.save(update_fields=["status", "status_updated_at"])
+            # IC-28: only alumni changes on Referral postings send an email
+            if posting.type == Posting.Type.REFERRAL:
+                notify_status_change(application)
+
+        return Response(ApplicationSerializer(application).data)
+
+
+def notify_status_change(application):
+    """Send the IC-28 email after the save commits; a mail failure never undoes the update."""
+    def send():
+        try:
+            send_status_change_email(application)
+        except Exception:
+            logger.exception("Status change email failed for application %s", application.pk)
+
+    transaction.on_commit(send)

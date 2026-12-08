@@ -4,7 +4,8 @@ from .views import (
     LoginView, RegisterView, ConfirmEmailView, PasswordResetConfirmView,
     PasswordResetRequestView, ProfileView, PostingListView, CompanyListView,
     PostingDetailView, ClosePostingView, PublicUserView,
-    ApplyView, MyApplicationListView, ApplicationDetailView, MyPostingListView
+    ApplyView, MyApplicationListView, ApplicationDetailView, MyPostingListView,
+    ManageApplicationListView, ApplicationStatusView,
 )
 
 urlpatterns = [
@@ -16,6 +17,10 @@ urlpatterns = [
     path("postings/<str:pk>/apply/", ApplyView.as_view()),
     path("postings/<str:pk>/close/", ClosePostingView.as_view()),
     path("applications/", MyApplicationListView.as_view()),
+    # mine/ and manage/ must stay above applications/<str:pk>/
+    path("applications/mine/", MyApplicationListView.as_view()),
+    path("applications/manage/", ManageApplicationListView.as_view()),
+    path("applications/<str:pk>/status/", ApplicationStatusView.as_view()),
     path("applications/<str:pk>/", ApplicationDetailView.as_view()),
     path("users/<str:pk>/", PublicUserView.as_view()),
     path("auth/login/", LoginView.as_view()),

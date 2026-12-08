@@ -21,6 +21,7 @@ export default function Navbar() {
               <AlumniOnly>
                 <Link to="/postings/new" className={linkButton}>Post opportunity</Link>
                 <Link to="/postings/mine" className={linkButton}>My postings</Link>
+                <Link to="/applications/manage" className={linkButton}>Applications</Link>
               </AlumniOnly>
               <Link to="/profile" className="text-sm text-muted hover:text-text">
                 {user?.name}

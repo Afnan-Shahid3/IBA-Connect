@@ -146,6 +146,23 @@ class Application(models.Model):
     def tracked_by(self):
         return "student" if self.posting.type == Posting.Type.SHARED else "alumni"
 
+    # Forward order for IC-27. Stages may be skipped; Offer and Rejected end it.
+    STATUS_ORDER = [Status.APPLIED, Status.INTERVIEWING, Status.OFFER]
+    TERMINAL_STATUSES = {Status.OFFER, Status.REJECTED}
+
+    def transition_error(self, new_status):
+        """Return why the status can't move to new_status, or None if it can."""
+        if new_status == self.status:
+            return None
+        if self.status in self.TERMINAL_STATUSES:
+            return f"This application is already {self.status} and can't be changed."
+        if new_status == self.Status.REJECTED:
+            return None
+        order = self.STATUS_ORDER
+        if order.index(new_status) < order.index(self.status):
+            return f"Status can't move back from {self.status} to {new_status}."
+        return None
+
     def set_status(self, status):
         self.status = status
         self.status_updated_at = timezone.now()

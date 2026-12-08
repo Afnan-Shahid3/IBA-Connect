@@ -34,3 +34,21 @@ def send_password_reset_email(user):
         from_email=None,
         recipient_list=[user.email],
     )
+
+
+def send_status_change_email(application):
+    """IC-28: tell the applicant an alumnus changed their Referral application."""
+    posting = application.posting
+    applicant = application.applicant
+    send_mail(
+        subject=f"Update on your application: {posting.title}",
+        message=(
+            f"Hi {applicant.full_name},\n\n"
+            f"Your application for {posting.title} at {posting.company.name} "
+            f"is now: {application.status}.\n\n"
+            f"View the posting:\n{settings.FRONTEND_URL}/postings/{posting.id}\n"
+        ),
+        from_email=None,
+        recipient_list=[applicant.email],
+    )
+
