@@ -1,5 +1,5 @@
 import { Route, Routes } from "react-router-dom";
-import { useAuth } from "./auth/AuthContext";
+import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import Navbar from "./components/Navbar";
@@ -19,16 +19,7 @@ import MyApplicationsPage from "./pages/MyApplicationsPage";
 import WriteReviewPage from "./pages/WriteReviewPage";
 import { ROLES } from "./auth/roles";
 
-function HomePage() {
-  const { user, logout } = useAuth();
-  return (
-    <div>
-      <h1 className="bg-primary text-white p-4 rounded-card">Welcome, {user.name}</h1>
-      <p>Role: {user.role}</p>
-      <button onClick={logout}>Log out</button>
-    </div>
-  );
-}
+
 
 export default function App() {
   return (
