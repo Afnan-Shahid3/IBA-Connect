@@ -22,9 +22,9 @@ from .serializers import (
     PublicAlumniProfileSerializer, PublicUserSerializer,
     PostingCreateSerializer, PostingUpdateSerializer, CompanyCreateSerializer,
     ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer, MyPostingSerializer,
-    ManagedApplicationSerializer,
+    ManagedApplicationSerializer, ReviewCreateSerializer, ReviewSerializer
 )
-from .models import User, AlumniProfile, Posting, Company, Application
+from .models import User, AlumniProfile, Posting, Company, Application, Review
 from .utils import role_for_graduation_year, find_similar_company
 from .emails import send_confirmation_email, send_password_reset_email, send_status_change_email
 from .tokens import read_confirmation_token
@@ -562,3 +562,29 @@ def notify_status_change(application):
             logger.exception("Status change email failed for application %s", application.pk)
 
     transaction.on_commit(send)
+
+class ReviewCreateView(APIView):
+    """POST /reviews/ : submit a company review (IC-30, FR17).
+
+    Any logged in, confirmed user can review any company (default permissions).
+    The reviewer is saved for moderation but not returned (NFR4).
+    """
+
+    def post(self, request):
+        serializer = ReviewCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        company = Company.objects.filter(pk=data["companyId"]).first()
+        if company is None:
+            return error(404, "Company not found.")
+
+        review = Review.objects.create(
+            company=company,
+            reviewer=request.user,
+            culture_rating=data["cultureRating"],
+            learning_rating=data["learningRating"],
+            compensation_rating=data["compensationRating"],
+            comment=(data.get("comment") or "").strip() or None,
+        )
+        return Response(ReviewSerializer(review).data, status=201)

@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 
-from .models import Application, User, Company, Posting, AlumniProfile
+from .models import Application, User, Company, Posting, AlumniProfile, Review
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -306,3 +306,31 @@ class MyPostingSerializer(serializers.ModelSerializer):
     def get_applicationCount(self, obj):
         # Referral only; Shared applications are self-tracked, so null
         return obj.application_total if obj.type == Posting.Type.REFERRAL else None
+
+
+class ReviewCreateSerializer(serializers.Serializer):
+    """Request body for POST /reviews/ (IC-30)."""
+
+    companyId = serializers.UUIDField()
+    cultureRating = serializers.IntegerField(min_value=1, max_value=5)
+    learningRating = serializers.IntegerField(min_value=1, max_value=5)
+    compensationRating = serializers.IntegerField(min_value=1, max_value=5)
+    comment = serializers.CharField(
+        max_length=2000, required=False, allow_blank=True, allow_null=True
+    )
+
+
+class ReviewSerializer(serializers.ModelSerializer):
+    """A review as the API returns it. Never includes the reviewer (NFR4)."""
+
+    companyId = serializers.UUIDField(source="company_id", read_only=True)
+    cultureRating = serializers.IntegerField(source="culture_rating", read_only=True)
+    learningRating = serializers.IntegerField(source="learning_rating", read_only=True)
+    compensationRating = serializers.IntegerField(source="compensation_rating", read_only=True)
+    createdAt = serializers.DateTimeField(source="created_at", read_only=True)
+
+    class Meta:
+        model = Review
+        fields = ["id", "companyId", "cultureRating", "learningRating",
+                  "compensationRating", "comment", "createdAt"]
+        read_only_fields = fields

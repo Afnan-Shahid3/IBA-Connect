@@ -5,7 +5,7 @@ from .views import (
     PasswordResetRequestView, ProfileView, PostingListView, CompanyListView,
     PostingDetailView, ClosePostingView, PublicUserView,
     ApplyView, MyApplicationListView, ApplicationDetailView, MyPostingListView,
-    ManageApplicationListView, ApplicationStatusView,
+    ManageApplicationListView, ApplicationStatusView, ReviewCreateView
 )
 
 urlpatterns = [
@@ -13,6 +13,7 @@ urlpatterns = [
     path("postings/", PostingListView.as_view()),
     path("postings/mine/", MyPostingListView.as_view()),
     path("companies/", CompanyListView.as_view()),
+    path("reviews/", ReviewCreateView.as_view()),
     path("postings/<str:pk>/", PostingDetailView.as_view()),
     path("postings/<str:pk>/apply/", ApplyView.as_view()),
     path("postings/<str:pk>/close/", ClosePostingView.as_view()),

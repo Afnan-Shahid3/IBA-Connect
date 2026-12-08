@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Application, User, AlumniProfile, Company, Posting
+from .models import Application, User, AlumniProfile, Company, Posting, Review
 
 
 @admin.register(User)
@@ -41,3 +41,10 @@ class ApplicationAdmin(admin.ModelAdmin):
     list_display = ("applicant", "posting", "status", "created_at", "status_updated_at")
     list_filter = ("status", "posting__type")
     search_fields = ("applicant__email", "posting__title")
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    # The reviewer is visible to admins only, for moderation (NFR4)
+    list_display = ("company", "reviewer", "culture_rating", "learning_rating",
+                    "compensation_rating", "created_at")
+    search_fields = ("company__name", "reviewer__email")
