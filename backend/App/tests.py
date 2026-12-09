@@ -705,3 +705,47 @@ class OwnReviewTests(TestCase):
 
     def test_needs_login(self):
         self.assertEqual(APIClient().get("/api/v1/reviews/mine/").status_code, 401)
+
+
+# ---------------------------------------------------------------------------
+# IC-33 average rating on the company page
+# ---------------------------------------------------------------------------
+class AverageRatingTests(TestCase):
+    def setUp(self):
+        self.user = make_user("avg@khi.iba.edu.pk", User.Role.STUDENT)
+        self.company = Company.objects.create(name="Average Co")
+        self.client = client_for(self.user)
+
+    def add(self, culture, learning, compensation):
+        return Review.objects.create(
+            company=self.company, reviewer=self.user, culture_rating=culture,
+            learning_rating=learning, compensation_rating=compensation,
+        )
+
+    def averages(self):
+        return self.client.get(f"/api/v1/companies/{self.company.id}/").data["averageRatings"]
+
+    def test_averages_rounded_to_one_decimal(self):
+        self.add(4, 2, 5)
+        self.add(5, 3, 5)
+        self.add(5, 3, 4)
+        # culture 14/3 = 4.67, learning 8/3 = 2.67, compensation 14/3 = 4.67
+        self.assertEqual(self.averages(), {"culture": 4.7, "learning": 2.7, "compensation": 4.7})
+
+    def test_no_reviews_gives_null(self):
+        self.assertEqual(self.averages(), {"culture": None, "learning": None, "compensation": None})
+
+    def test_only_this_company_counts(self):
+        self.add(2, 2, 2)
+        other = Company.objects.create(name="Elsewhere")
+        Review.objects.create(company=other, reviewer=self.user, culture_rating=5,
+                              learning_rating=5, compensation_rating=5)
+        self.assertEqual(self.averages()["culture"], 2.0)
+
+    def test_updates_after_edit_and_delete(self):
+        review = self.add(1, 1, 1)
+        self.add(5, 5, 5)
+        self.client.patch(f"/api/v1/reviews/{review.id}/", {"cultureRating": 3}, format="json")
+        self.assertEqual(self.averages()["culture"], 4.0)
+        self.client.delete(f"/api/v1/reviews/{review.id}/")
+        self.assertEqual(self.averages(), {"culture": 5.0, "learning": 5.0, "compensation": 5.0})

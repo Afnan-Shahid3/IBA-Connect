@@ -4,8 +4,10 @@ from datetime import date
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Avg
 
 from .models import Application, User, Company, Posting, AlumniProfile, Review
+
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -336,21 +338,31 @@ class ReviewSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 class CompanyDetailSerializer(serializers.ModelSerializer):
-    """GET /companies/{id}/ : the company profile page (IC-31, FR18).
+    """GET /companies/{id}/ : the company profile page (FR18).
 
-    averageRatings is added by IC-33 and alumni by IC-36.
+    IC-31 reviews, IC-33 averageRatings. alumni is added by IC-36.
     """
 
+    averageRatings = serializers.SerializerMethodField()
     reviews = serializers.SerializerMethodField()
 
     class Meta:
         model = Company
-        fields = ["id", "name", "industry", "reviews"]
+        fields = ["id", "name", "industry", "averageRatings", "reviews"]
+
+    def get_averageRatings(self, obj):
+        # Calculated fresh on every request, so new, edited or deleted reviews
+        # show up straight away. null when the company has no reviews yet.
+        averages = obj.reviews.aggregate(
+            culture=Avg("culture_rating"),
+            learning=Avg("learning_rating"),
+            compensation=Avg("compensation_rating"),
+        )
+        return {key: None if value is None else round(value, 1) for key, value in averages.items()}
 
     def get_reviews(self, obj):
         # Newest first; ReviewSerializer never includes the reviewer (NFR4)
         return ReviewSerializer(obj.reviews.order_by("-created_at"), many=True).data
-
 
 class MyReviewSerializer(ReviewSerializer):
     """The owner's view of their own review (IC-32): same fields plus the company name."""
