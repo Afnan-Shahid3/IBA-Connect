@@ -22,7 +22,8 @@ from .serializers import (
     PublicAlumniProfileSerializer, PublicUserSerializer,
     PostingCreateSerializer, PostingUpdateSerializer, CompanyCreateSerializer,
     ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer, MyPostingSerializer,
-    ManagedApplicationSerializer, ReviewCreateSerializer, ReviewSerializer, CompanyDetailSerializer
+    ManagedApplicationSerializer, ReviewCreateSerializer, ReviewSerializer, CompanyDetailSerializer,
+    MyReviewSerializer, ReviewUpdateSerializer,
 )
 from .models import User, AlumniProfile, Posting, Company, Application, Review
 from .utils import role_for_graduation_year, find_similar_company
@@ -602,3 +603,74 @@ class CompanyDetailView(APIView):
         if company is None:
             return error(404, "Company not found.")
         return Response(CompanyDetailSerializer(company).data)
+
+
+# ---------------------------------------------------------------------------
+# IC-32 edit / delete own review.
+# Not in the API doc (Deliverable 4); added on purpose as a documented
+# deviation. Additive only: no documented endpoint or response changed.
+# ---------------------------------------------------------------------------
+class MyReviewListView(generics.ListAPIView):
+    """GET /reviews/mine/ : the logged in user's own reviews, newest first."""
+
+    serializer_class = MyReviewSerializer
+    pagination_class = PostingPagination
+
+    def get_queryset(self):
+        return (
+            Review.objects.filter(reviewer=self.request.user)
+            .select_related("company")
+            .order_by("-created_at")
+        )
+
+
+class ReviewDetailView(APIView):
+    """GET, PATCH or DELETE /reviews/<id>/ : only the reviewer."""
+
+    def get_own_review(self, request, pk):
+        review_id = _parse_uuid(pk)
+        review = (
+            Review.objects.select_related("company").filter(pk=review_id).first()
+            if review_id else None
+        )
+        if review is None:
+            return None, error(404, "Review not found.")
+        if review.reviewer_id != request.user.pk:
+            return None, error(403, "You can only change your own reviews.")
+        return review, None
+
+    def get(self, request, pk):
+        review, problem = self.get_own_review(request, pk)
+        if problem:
+            return problem
+        return Response(MyReviewSerializer(review).data)
+
+    def patch(self, request, pk):
+        review, problem = self.get_own_review(request, pk)
+        if problem:
+            return problem
+
+        serializer = ReviewUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        fields = {
+            "cultureRating": "culture_rating",
+            "learningRating": "learning_rating",
+            "compensationRating": "compensation_rating",
+        }
+        for key, attr in fields.items():
+            if key in data:
+                setattr(review, attr, data[key])
+        if "comment" in data:
+            review.comment = (data["comment"] or "").strip() or None
+
+        review.save()
+        return Response(MyReviewSerializer(review).data)
+
+    def delete(self, request, pk):
+        review, problem = self.get_own_review(request, pk)
+        if problem:
+            return problem
+        review.delete()
+        return Response(status=204)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import { Link } from "react-router-dom";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import Input from "../components/Input";
@@ -118,6 +119,12 @@ export default function ProfilePage() {
           )}
         </form>
       </Card>
+      <p className="mx-auto mt-6 w-full max-w-lg text-center text-sm">
+        <Link to="/reviews/mine" className="font-medium text-primary hover:underline">
+          My reviews
+        </Link>
+        <span className="text-muted"> · edit or delete the company reviews you've written</span>
+      </p>
     </main>
   );
 }
