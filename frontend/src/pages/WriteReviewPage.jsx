@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import Button from "../components/Button";
@@ -8,7 +8,8 @@ import CompanyPicker from "../components/CompanyPicker";
 import Textarea from "../components/Textarea";
 
 // IC-30 (wireframe page 15): any user can review any company.
-// Opened from a company page (IC-31) the company comes pre-filled.
+// IC-31: opened from a company page, the company comes pre-filled.
+// IC-32: /reviews/:id/edit reuses this form to edit your own review.
 const RATINGS = [
   { key: "cultureRating", label: "Culture" },
   { key: "learningRating", label: "Learning experience" },
@@ -53,6 +54,8 @@ function RatingPicker({ label, value, onChange, error }) {
 export default function WriteReviewPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
+  const { id: reviewId } = useParams(); // set only on /reviews/:id/edit
+  const isEdit = Boolean(reviewId);
   const [searchParams] = useSearchParams();
   const companyId = searchParams.get("companyId");
 
@@ -60,20 +63,35 @@ export default function WriteReviewPage() {
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
-  // Pre-fill the company when coming from its page
+  // Edit: load the review. New from a company page: pre-fill the company.
   useEffect(() => {
-    if (!companyId) return;
     let ignore = false;
-    apiRequest(`/companies/${companyId}/`, { token })
-      .then(({ id, name, industry }) => {
-        if (!ignore) setForm((f) => ({ ...f, company: { id, name, industry } }));
-      })
-      .catch(() => {}); // unknown id: the user just picks the company themselves
+    if (isEdit) {
+      apiRequest(`/reviews/${reviewId}/`, { token })
+        .then((r) => {
+          if (ignore) return;
+          setForm({
+            company: r.company,
+            cultureRating: r.cultureRating,
+            learningRating: r.learningRating,
+            compensationRating: r.compensationRating,
+            comment: r.comment ?? "",
+          });
+        })
+        .catch((err) => !ignore && setLoadError(err.message));
+    } else if (companyId) {
+      apiRequest(`/companies/${companyId}/`, { token })
+        .then(({ id, name, industry }) => {
+          if (!ignore) setForm((f) => ({ ...f, company: { id, name, industry } }));
+        })
+        .catch(() => {}); // unknown id: the user just picks the company themselves
+    }
     return () => {
       ignore = true;
     };
-  }, [companyId, token]);
+  }, [isEdit, reviewId, companyId, token]);
 
   function validate() {
     const found = {};
@@ -91,72 +109,100 @@ export default function WriteReviewPage() {
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
+    const ratings = {
+      cultureRating: form.cultureRating,
+      learningRating: form.learningRating,
+      compensationRating: form.compensationRating,
+      comment: form.comment.trim() || null,
+    };
+
     setBusy(true);
     setServerError("");
     try {
-      await apiRequest("/reviews/", {
-        method: "POST",
-        token,
-        body: {
-          companyId: form.company.id,
-          cultureRating: form.cultureRating,
-          learningRating: form.learningRating,
-          compensationRating: form.compensationRating,
-          comment: form.comment.trim() || null,
-        },
-      });
-      navigate(`/companies/${form.company.id}`, { state: { reviewPosted: true } });
+      if (isEdit) {
+        await apiRequest(`/reviews/${reviewId}/`, { method: "PATCH", token, body: ratings });
+        navigate("/reviews/mine", { state: { notice: "Review updated." } });
+      } else {
+        await apiRequest("/reviews/", {
+          method: "POST",
+          token,
+          body: { companyId: form.company.id, ...ratings },
+        });
+        navigate(`/companies/${form.company.id}`, { state: { reviewPosted: true } });
+      }
     } catch (err) {
       setServerError(err.message);
       setBusy(false);
     }
   }
 
+  if (loadError) {
+    return (
+      <main className="mx-auto w-full max-w-[1600px] px-6 py-10 lg:px-16">
+        <p role="alert" className="text-error">{loadError}</p>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto w-full max-w-[1600px] px-6 py-10 lg:px-16">
       <Card className="mx-auto w-full max-w-2xl">
-        <h1 className="text-3xl font-bold uppercase">Write a review</h1>
+        <h1 className="text-3xl font-bold uppercase">{isEdit ? "Edit review" : "Write a review"}</h1>
         <p className="mt-2 text-sm text-muted">Your name is never shown with your review.</p>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-6">
-          <div>
-            <CompanyPicker
-              value={form.company}
-              onChange={(company) => setForm({ ...form, company })}
-              allowAdd
+        {isEdit && !form.company ? (
+          <p className="mt-6 text-muted">Loading review...</p>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-6">
+            {isEdit ? (
+              <div>
+                <p className="text-sm font-medium text-text">Company</p>
+                <p className="mt-1 rounded-card border border-border bg-background px-3 py-2">
+                  {form.company.name}
+                </p>
+                <p className="mt-1 text-xs text-muted">The company of a review can't be changed.</p>
+              </div>
+            ) : (
+              <div>
+                <CompanyPicker
+                  value={form.company}
+                  onChange={(company) => setForm({ ...form, company })}
+                  allowAdd
+                />
+                {errors.company && <p className="mt-1 text-sm text-error">{errors.company}</p>}
+              </div>
+            )}
+
+            {RATINGS.map(({ key, label }) => (
+              <RatingPicker
+                key={key}
+                label={label}
+                value={form[key]}
+                onChange={(n) => setForm({ ...form, [key]: n })}
+                error={errors[key]}
+              />
+            ))}
+
+            <Textarea
+              label="Comment (optional)"
+              value={form.comment}
+              onChange={(e) => setForm({ ...form, comment: e.target.value })}
+              error={errors.comment}
+              maxLength={2000}
             />
-            {errors.company && <p className="mt-1 text-sm text-error">{errors.company}</p>}
-          </div>
 
-          {RATINGS.map(({ key, label }) => (
-            <RatingPicker
-              key={key}
-              label={label}
-              value={form[key]}
-              onChange={(n) => setForm({ ...form, [key]: n })}
-              error={errors[key]}
-            />
-          ))}
+            {serverError && <p role="alert" className="text-sm text-error">{serverError}</p>}
 
-          <Textarea
-            label="Comment (optional)"
-            value={form.comment}
-            onChange={(e) => setForm({ ...form, comment: e.target.value })}
-            error={errors.comment}
-            maxLength={2000}
-          />
-
-          {serverError && <p role="alert" className="text-sm text-error">{serverError}</p>}
-
-          <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => navigate(-1)} disabled={busy}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? "Submitting..." : "Submit"}
-            </Button>
-          </div>
-        </form>
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => navigate(-1)} disabled={busy}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? (isEdit ? "Saving..." : "Submitting...") : isEdit ? "Save changes" : "Submit"}
+              </Button>
+            </div>
+          </form>
+        )}
       </Card>
     </main>
   );

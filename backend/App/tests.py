@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+import uuid
 
 from .models import User
 from .permissions import IsAlumniOrReadOnly
@@ -635,3 +636,72 @@ class CompanyDetailTests(TestCase):
 
     def test_needs_login(self):
         self.assertEqual(self.get(self.company.id, client=APIClient()).status_code, 401)
+
+
+# ---------------------------------------------------------------------------
+# IC-32 edit / delete own review
+# ---------------------------------------------------------------------------
+class OwnReviewTests(TestCase):
+    def setUp(self):
+        self.owner = make_user("owner32@khi.iba.edu.pk", User.Role.STUDENT)
+        self.other = make_user("other32@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.company = Company.objects.create(name="Edit Co")
+        self.review = Review.objects.create(
+            company=self.company, reviewer=self.owner, culture_rating=2,
+            learning_rating=3, compensation_rating=4, comment="First try",
+        )
+        Review.objects.create(
+            company=self.company, reviewer=self.other, culture_rating=5,
+            learning_rating=5, compensation_rating=5,
+        )
+        self.url = f"/api/v1/reviews/{self.review.id}/"
+
+    def test_mine_lists_only_my_reviews_with_company(self):
+        res = client_for(self.owner).get("/api/v1/reviews/mine/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["count"], 1)
+        self.assertEqual(res.data["results"][0]["company"]["name"], "Edit Co")
+
+    def test_owner_can_read_and_edit(self):
+        client = client_for(self.owner)
+        self.assertEqual(client.get(self.url).status_code, 200)
+        res = client.patch(self.url, {"cultureRating": 5, "comment": "  Better now  "}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.culture_rating, 5)
+        self.assertEqual(self.review.learning_rating, 3)  # untouched
+        self.assertEqual(self.review.comment, "Better now")
+
+    def test_edit_validation(self):
+        client = client_for(self.owner)
+        self.assertEqual(client.patch(self.url, {"learningRating": 6}, format="json").status_code, 400)
+        res = client.patch(self.url, {"companyId": str(uuid.uuid4())}, format="json")
+        self.assertEqual(res.status_code, 400)
+
+    def test_comment_can_be_cleared(self):
+        client_for(self.owner).patch(self.url, {"comment": ""}, format="json")
+        self.review.refresh_from_db()
+        self.assertIsNone(self.review.comment)
+
+    def test_owner_can_delete(self):
+        res = client_for(self.owner).delete(self.url)
+        self.assertEqual(res.status_code, 204)
+        self.assertFalse(Review.objects.filter(pk=self.review.pk).exists())
+        # the company page no longer shows it
+        company = client_for(self.owner).get(f"/api/v1/companies/{self.company.id}/").data
+        self.assertEqual(len(company["reviews"]), 1)
+
+    def test_others_get_403(self):
+        client = client_for(self.other)
+        self.assertEqual(client.get(self.url).status_code, 403)
+        self.assertEqual(client.patch(self.url, {"cultureRating": 1}, format="json").status_code, 403)
+        self.assertEqual(client.delete(self.url).status_code, 403)
+        self.assertTrue(Review.objects.filter(pk=self.review.pk).exists())
+
+    def test_unknown_review_is_404(self):
+        client = client_for(self.owner)
+        self.assertEqual(client.delete(f"/api/v1/reviews/{uuid.uuid4()}/").status_code, 404)
+        self.assertEqual(client.get("/api/v1/reviews/not-a-uuid/").status_code, 404)
+
+    def test_needs_login(self):
+        self.assertEqual(APIClient().get("/api/v1/reviews/mine/").status_code, 401)

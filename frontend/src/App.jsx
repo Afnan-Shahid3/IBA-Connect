@@ -16,6 +16,7 @@ import AlumniOnly from "./components/AlumniOnly";
 import MyPostingsPage from "./pages/MyPostingsPage";
 import ManageApplicationsPage from "./pages/ManageApplicationsPage";
 import MyApplicationsPage from "./pages/MyApplicationsPage";
+import MyReviewsPage from "./pages/MyReviewsPage";
 import WriteReviewPage from "./pages/WriteReviewPage";
 import { ROLES } from "./auth/roles";
 
@@ -99,6 +100,22 @@ export default function App() {
       />
             <Route
         path="/reviews/new"
+        element={
+          <ProtectedRoute>
+            <WriteReviewPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reviews/mine"
+        element={
+          <ProtectedRoute>
+            <MyReviewsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reviews/:id/edit"
         element={
           <ProtectedRoute>
             <WriteReviewPage />

@@ -350,3 +350,32 @@ class CompanyDetailSerializer(serializers.ModelSerializer):
     def get_reviews(self, obj):
         # Newest first; ReviewSerializer never includes the reviewer (NFR4)
         return ReviewSerializer(obj.reviews.order_by("-created_at"), many=True).data
+
+
+class MyReviewSerializer(ReviewSerializer):
+    """The owner's view of their own review (IC-32): same fields plus the company name."""
+
+    company = serializers.SerializerMethodField()
+
+    class Meta(ReviewSerializer.Meta):
+        fields = ReviewSerializer.Meta.fields + ["company"]
+        read_only_fields = fields
+
+    def get_company(self, obj):
+        return {"id": obj.company_id, "name": obj.company.name}
+
+
+class ReviewUpdateSerializer(serializers.Serializer):
+    """PATCH /reviews/{id}/ (IC-32). Every field is optional; the company can't change."""
+
+    cultureRating = serializers.IntegerField(min_value=1, max_value=5, required=False)
+    learningRating = serializers.IntegerField(min_value=1, max_value=5, required=False)
+    compensationRating = serializers.IntegerField(min_value=1, max_value=5, required=False)
+    comment = serializers.CharField(
+        max_length=2000, required=False, allow_blank=True, allow_null=True
+    )
+
+    def validate(self, attrs):
+        if "companyId" in self.initial_data:
+            raise serializers.ValidationError({"companyId": "The company of a review can't be changed."})
+        return attrs
