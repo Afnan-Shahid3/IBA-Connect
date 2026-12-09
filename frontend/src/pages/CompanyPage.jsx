@@ -40,6 +40,38 @@ function ReviewCard({ review }) {
   );
 }
 
+// IC-33: average ratings (wireframe page 14, "Ratings")
+const RATING_LABELS = [
+  ["culture", "Culture"],
+  ["learning", "Learning"],
+  ["compensation", "Compensation"],
+];
+
+function RatingBox({ label, value }) {
+  const hasValue = value !== null && value !== undefined;
+  return (
+    <Card className="text-center">
+      <p className="text-sm font-semibold uppercase tracking-wide">{label}</p>
+      <p className="mt-2 text-4xl font-bold">
+        {hasValue ? value.toFixed(1) : "–"} <span className="text-2xl text-muted">/ 5</span>
+      </p>
+      <div
+        role="meter"
+        aria-label={`${label} average`}
+        aria-valuemin={0}
+        aria-valuemax={5}
+        aria-valuenow={hasValue ? value : 0}
+        className="mx-auto mt-4 h-2 w-3/4 overflow-hidden rounded-full bg-background"
+      >
+        <div
+          className="h-full rounded-full bg-primary"
+          style={{ width: `${hasValue ? (value / 5) * 100 : 0}%` }}
+        />
+      </div>
+    </Card>
+  );
+}
+
 export default function CompanyPage() {
   const { id } = useParams();
   const { token } = useAuth();
@@ -109,6 +141,20 @@ export default function CompanyPage() {
           Thanks! Your review is published below.
         </p>
       )}
+
+      <section className="mt-8 border-b border-border pb-8">
+        <h2 className="text-center text-xl font-bold uppercase">Ratings</h2>
+        <p className="mt-1 text-center text-sm text-muted">
+          {reviews.length === 0
+            ? "No ratings yet"
+            : `Average of ${reviews.length} review${reviews.length === 1 ? "" : "s"}`}
+        </p>
+        <div className="mt-6 grid gap-6 md:grid-cols-3">
+          {RATING_LABELS.map(([key, label]) => (
+            <RatingBox key={key} label={label} value={company.averageRatings?.[key]} />
+          ))}
+        </div>
+      </section>
 
       <section className="mt-8 lg:max-w-[66%]">
         <h2 className="text-xl font-bold uppercase">
