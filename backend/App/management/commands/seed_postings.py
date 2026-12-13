@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from App.models import AlumniProfile, Company, Posting, User
+from App.models import AlumniProfile, Company, Posting, User, WorkExperience
 
 COMPANIES = [
     ("Acme Software", "Software"),
@@ -64,12 +64,37 @@ class Command(BaseCommand):
                 },
             )
             created += was_created
-            profile = alum.alumni_profile
-            profile.current_employer = companies["Acme Software"]
-            profile.save()
+
+        # IC-36/37: work history so the company pages show alumni.
+        # Seed Alumnus: current at Acme, shares contact links.
+        # Seed Alumnus Two: former at Acme, now at Karachi Analytics, no links shared.
+        alum2 = self._user("seed.alumni2@khi.iba.edu.pk", "Seed Alumnus Two", 2020, User.Role.ALUMNI)
+        self._work(alum, [("Acme Software", "Software Engineer", True),
+                          ("Indus Fintech", "Data Analyst Intern", False)], companies,
+                   whatsapp="+923001234567", linkedin="https://www.linkedin.com/in/seed-alumnus")
+        self._work(alum2, [("Karachi Analytics", "Data Scientist", True),
+                           ("Acme Software", "QA Engineer", False)], companies)
 
         self.stdout.write(self.style.SUCCESS(f"Done. {created} new postings created."))
-        self.stdout.write("Test logins (password: SeedPass123!): seed.alumni@khi.iba.edu.pk, seed.student@khi.iba.edu.pk")
+        self.stdout.write(
+            "Test logins (password: SeedPass123!): seed.alumni@khi.iba.edu.pk, "
+            "seed.alumni2@khi.iba.edu.pk, seed.student@khi.iba.edu.pk"
+        )
+
+    def _work(self, user, jobs, companies, whatsapp="", linkedin=""):
+        """Give an alumnus a work history and list them on those company pages."""
+        profile, _ = AlumniProfile.objects.get_or_create(user=user)
+        for company, role, is_current in jobs:
+            WorkExperience.objects.get_or_create(
+                profile=profile, company=companies[company],
+                defaults={"role": role, "is_current": is_current},
+            )
+        profile.listed_on_company_pages = True
+        profile.whatsapp = whatsapp
+        profile.linkedin_url = linkedin
+        profile.contact_visible = bool(whatsapp or linkedin)
+        profile.save(update_fields=["listed_on_company_pages", "whatsapp", "linkedin_url", "contact_visible"])
+        profile.sync_current_employer()
 
     def _user(self, email, name, year, role):
         user = User.objects.filter(email=email).first()
