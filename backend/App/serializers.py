@@ -1,3 +1,4 @@
+import re
 from rest_framework import serializers
 from datetime import date
 
@@ -395,8 +396,6 @@ class ReviewUpdateSerializer(serializers.Serializer):
 # ---------------------------------------------------------------------------
 # IC-34, IC-35: alumni contact links (owner's own view and edits)
 # ---------------------------------------------------------------------------
-import re  # noqa: E402
-
 _LINKEDIN_RE = re.compile(r"^https://([a-z]{2,3}\.)?linkedin\.com/in/[A-Za-z0-9\-_%]+/?$", re.I)
 
 
@@ -407,15 +406,20 @@ def normalize_whatsapp(value):
         return ""
     wa_link = re.match(r"^(https?://)?(wa\.me|api\.whatsapp\.com/send\?phone=)/?\+?(\d+)", value, re.I)
     if wa_link:
-        value = "+" + wa_link.group(3)
+        value = "+" + wa_link.group(3)  # wa.me numbers always include the country code
     digits = re.sub(r"[\s\-().]", "", value)
-    if re.fullmatch(r"0\d{10}", digits):  # Pakistani local format, e.g. 03001234567
+    if digits.startswith("00"):  # international prefix, e.g. 0092...
+        digits = "+" + digits[2:]
+    elif re.fullmatch(r"0\d{10}", digits):  # Pakistani local format, e.g. 03001234567
         digits = "+92" + digits[1:]
-    if not re.fullmatch(r"\+?\d{10,15}", digits):
+    elif re.fullmatch(r"92\d{10}", digits):  # Pakistani number typed without the +
+        digits = "+" + digits
+    # Without a leading + we can't know the country, so "3001234567" is refused
+    if not re.fullmatch(r"\+\d{10,15}", digits):
         raise serializers.ValidationError(
             "Enter a WhatsApp number with country code, like +92 300 1234567."
         )
-    return "+" + digits.lstrip("+")
+    return digits
 
 
 def normalize_linkedin(value):
@@ -439,9 +443,10 @@ class ContactLinksSerializer(serializers.ModelSerializer):
     """
 
     contactVisible = serializers.BooleanField(source="contact_visible", required=False)
-    whatsapp = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    # null is accepted like "" (the API document allows null to clear a link)
+    whatsapp = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=100)
     linkedinUrl = serializers.CharField(
-        source="linkedin_url", required=False, allow_blank=True, max_length=200
+        source="linkedin_url", required=False, allow_blank=True, allow_null=True, max_length=200
     )
 
     class Meta:

@@ -870,3 +870,22 @@ class ContactLinksTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data["contact"], {"contactVisible": False, "whatsapp": "", "linkedinUrl": ""})
         self.assertIsNone(self.public_profile()["linkedinUrl"])
+
+    def test_null_removes_a_link(self):
+        self.share()
+        res = self.client.patch(self.url, {"whatsapp": None}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["contact"]["whatsapp"], "")
+
+    def test_number_needs_a_country_code(self):
+        res = self.client.patch(self.url, {"whatsapp": "3001234567"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        for value in ["923001234567", "0092 300 1234567"]:
+            res = self.client.patch(self.url, {"whatsapp": value}, format="json")
+            self.assertEqual(res.status_code, 200, value)
+            self.assertEqual(res.data["contact"]["whatsapp"], "+923001234567", value)
+
+    def test_api_document_path_works(self):
+        res = self.client.patch("/api/v1/alumni-profile/me/", {"linkedinUrl": "https://www.linkedin.com/in/me"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.client.get(self.url).data["linkedinUrl"], "https://www.linkedin.com/in/me")

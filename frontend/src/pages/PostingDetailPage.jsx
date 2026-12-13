@@ -23,6 +23,38 @@ function InitialTile({ text, className = "" }) {
   );
 }
 
+// IC-34: the poster's WhatsApp and LinkedIn, only when they opted in to sharing.
+// The API already sends null for hidden links; contactVisible is checked as well.
+function ContactLinks({ profile }) {
+  if (!profile?.contactVisible) return null;
+  const { whatsapp, linkedinUrl } = profile;
+  if (!whatsapp && !isSafeUrl(linkedinUrl)) return null;
+  return (
+    <div className="mt-4 flex flex-col gap-1 text-sm">
+      {whatsapp && (
+        <a
+          href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-primary hover:underline"
+        >
+          WhatsApp: {whatsapp}
+        </a>
+      )}
+      {isSafeUrl(linkedinUrl) && (
+        <a
+          href={linkedinUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="truncate font-medium text-primary hover:underline"
+        >
+          LinkedIn profile
+        </a>
+      )}
+    </div>
+  );
+}
+
 export default function PostingDetailPage() {
   const { id } = useParams();
   const { token, user } = useAuth();
@@ -159,6 +191,7 @@ export default function PostingDetailPage() {
               )}
             </div>
           </div>
+          <ContactLinks profile={poster?.alumniProfile} />
           <Button
             variant="secondary"
             className="mt-4"
