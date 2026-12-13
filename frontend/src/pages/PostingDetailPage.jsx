@@ -7,22 +7,37 @@ import Card from "../components/Card";
 import ApplyCard from "../components/ApplyCard";
 import PostingOwnerCard from "../components/PostingOwnerCard";
 import AlumniContactLinks from "../components/AlumniContactLinks";
+import TypeBadge from "../components/TypeBadge";
 
 const ROLE_LABELS = { internship: "Internship", fulltime: "Full-time" };
 
 const formatDate = (date) => date.split("-").reverse().join("/"); // DD/MM/YYYY
 const isSafeUrl = (url) => /^https?:\/\//i.test(url || "");
 
-function InitialTile({ text, className = "" }) {
+// Company initial or person initial. "red" = IBA red, "soft" = light red tint.
+function InitialTile({ text, tone = "soft", className = "" }) {
+  const look =
+    tone === "red" ? "bg-primary text-white" : "border border-border bg-primary-soft text-primary";
   return (
     <div
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center border border-border bg-background font-bold text-muted ${className}`}
+      className={`flex shrink-0 items-center justify-center font-serif font-bold ${look} ${className}`}
     >
       {(text || "?").charAt(0).toUpperCase()}
     </div>
   );
 }
+
+function SectionTitle({ children }) {
+  return (
+    <h2 className="flex items-center gap-3 text-lg font-bold uppercase">
+      <span aria-hidden="true" className="h-5 w-1 bg-primary" />
+      {children}
+    </h2>
+  );
+}
+
+const cardTitle = "text-base font-bold uppercase tracking-wide";
 
 // IC-34: the poster's WhatsApp and LinkedIn, only when they opted in to sharing.
 // The API already sends null for hidden links; contactVisible is checked as well.
@@ -97,60 +112,76 @@ export default function PostingDetailPage() {
   const isOwner = user?.id === posting.createdBy;
 
   return (
-    <main className="mx-auto grid w-full max-w-[1600px] gap-8 px-6 py-10 lg:grid-cols-[1fr_24rem] lg:px-16">
-      <article>
-        <span className="inline-block rounded border border-border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide">
-          {posting.type}
-        </span>
-        <h1 className="mt-2 text-3xl font-bold">{posting.title}</h1>
-        <p className="mt-1 text-muted">
-          {posting.company.name} · {ROLE_LABELS[posting.roleType] ?? posting.roleType}
+    <main className="mx-auto grid w-full max-w-7xl gap-10 px-6 py-10 lg:grid-cols-[1fr_22rem] lg:px-10">
+      <article className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <TypeBadge type={posting.type} />
+          {isClosed && (
+            <span className="inline-block rounded-card border border-muted px-2 py-0.5 text-[11px] font-bold uppercase tracking-widest text-muted">
+              Closed
+            </span>
+          )}
+        </div>
+        <h1 className="mt-3 text-3xl font-bold uppercase leading-tight md:text-4xl">{posting.title}</h1>
+        <div aria-hidden="true" className="mt-4 h-1 w-16 bg-primary" />
+        <p className="mt-4 text-lg">
+          <span className="font-semibold">{posting.company.name}</span>
+          <span className="text-muted"> · {ROLE_LABELS[posting.roleType] ?? posting.roleType}</span>
         </p>
 
         {isReferral && posting.deadline && (
-          <p className="mt-4 text-sm font-semibold uppercase tracking-wide">
+          <p className="mt-2 text-sm font-bold uppercase tracking-widest text-muted">
             Deadline:{" "}
-            <span className="font-normal normal-case">{formatDate(posting.deadline)}</span>
+            <span className={deadlinePassed ? "text-error" : "text-text"}>
+              {formatDate(posting.deadline)}
+            </span>
           </p>
         )}
 
-        <InitialTile
-          text={posting.company.name}
-          className="mt-6 h-56 w-full rounded-card text-6xl"
-        />
+        {/* The wireframe's image area: the company name, red for Referral, tinted for Shared */}
+        <div
+          className={`mt-8 flex h-56 flex-col justify-end rounded-card p-8 ${
+            isReferral ? "bg-primary text-white" : "border border-border bg-primary-soft text-primary"
+          }`}
+        >
+          <p className={`text-xs font-bold uppercase tracking-[0.25em] ${isReferral ? "text-white/80" : "text-primary/80"}`}>
+            {isReferral ? "Alumni referral" : "Shared opportunity"}
+          </p>
+          <p className="mt-1 font-serif text-4xl font-bold">{posting.company.name}</p>
+        </div>
 
-        <section className="mt-8">
-          <h2 className="text-lg font-bold">Description</h2>
-          <p className="mt-2 whitespace-pre-line">{posting.description}</p>
+        <section className="mt-10">
+          <SectionTitle>Description</SectionTitle>
+          <p className="mt-3 whitespace-pre-line leading-relaxed">{posting.description}</p>
         </section>
 
         {isReferral ? (
           posting.requirements && (
-            <section className="mt-8">
-              <h2 className="text-lg font-bold">Requirements</h2>
-              <p className="mt-2 whitespace-pre-line">{posting.requirements}</p>
+            <section className="mt-10">
+              <SectionTitle>Requirements</SectionTitle>
+              <p className="mt-3 whitespace-pre-line leading-relaxed">{posting.requirements}</p>
             </section>
           )
         ) : (
-          <section className="mt-8">
-            <h2 className="text-lg font-bold">External link</h2>
+          <section className="mt-10">
+            <SectionTitle>External link</SectionTitle>
             {isSafeUrl(posting.externalUrl) ? (
               <a
                 href={posting.externalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-block break-all text-primary hover:underline"
+                className="mt-3 inline-block break-all font-semibold text-primary hover:underline"
               >
                 {posting.externalUrl}
               </a>
             ) : (
-              <p className="mt-2 text-muted">No link provided.</p>
+              <p className="mt-3 text-muted">No link provided.</p>
             )}
           </section>
         )}
       </article>
 
-      <aside className="flex flex-col gap-4">
+      <aside className="flex flex-col gap-5">
         {isOwner && <PostingOwnerCard posting={posting} onChange={setPosting} />}
 
         <ApplyCard
@@ -162,11 +193,11 @@ export default function PostingDetailPage() {
         />
 
         <Card>
-          <h2 className="text-lg font-bold">Posted by</h2>
+          <h2 className={cardTitle}>Posted by</h2>
           <div className="mt-4 flex items-center gap-3">
-            <InitialTile text={poster?.name} className="h-14 w-14 rounded-full text-lg" />
+            <InitialTile text={poster?.name} className="h-14 w-14 rounded-full text-xl" />
             <div className="min-w-0">
-              <p className="truncate font-medium">{poster?.name ?? "Alumnus"}</p>
+              <p className="truncate font-semibold">{poster?.name ?? "Alumnus"}</p>
               {poster && (
                 <p className="truncate text-sm text-muted">
                   {poster.program} · Class of {poster.graduationYear}
@@ -177,7 +208,7 @@ export default function PostingDetailPage() {
           <ContactLinks profile={poster?.alumniProfile} />
           <Button
             variant="secondary"
-            className="mt-4"
+            className="mt-5 uppercase"
             onClick={() => navigate(`/users/${posting.createdBy}`)}
           >
             View profile
@@ -185,11 +216,15 @@ export default function PostingDetailPage() {
         </Card>
 
         <Card>
-          <h2 className="text-lg font-bold">Company</h2>
+          <h2 className={cardTitle}>Company</h2>
           <div className="mt-4 flex items-center gap-3">
-            <InitialTile text={posting.company.name} className="h-14 w-14 rounded-card text-lg" />
+            <InitialTile
+              text={posting.company.name}
+              tone="red"
+              className="h-14 w-14 rounded-card text-xl"
+            />
             <div className="min-w-0">
-              <p className="truncate font-medium">{posting.company.name}</p>
+              <p className="truncate font-semibold">{posting.company.name}</p>
               {posting.company.industry && (
                 <p className="truncate text-sm text-muted">{posting.company.industry}</p>
               )}
@@ -197,7 +232,7 @@ export default function PostingDetailPage() {
           </div>
           <Button
             variant="secondary"
-            className="mt-4"
+            className="mt-5 uppercase"
             onClick={() => navigate(`/companies/${posting.company.id}`)}
           >
             View company

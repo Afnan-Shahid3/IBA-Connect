@@ -41,8 +41,8 @@ export default function PostingOwnerCard({ posting, onChange }) {
   }
 
   return (
-    <Card>
-      <h2 className="text-lg font-bold">Manage posting</h2>
+    <Card className="bg-primary-soft">
+      <h2 className="text-base font-bold uppercase tracking-wide">Manage posting</h2>
       <p className="mt-1 text-sm text-muted">
         Status: <span className="font-medium text-text">{posting.status}</span>
       </p>
