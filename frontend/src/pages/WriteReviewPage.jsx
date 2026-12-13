@@ -6,6 +6,7 @@ import Button from "../components/Button";
 import Card from "../components/Card";
 import CompanyPicker from "../components/CompanyPicker";
 import Textarea from "../components/Textarea";
+import PageHeader from "../components/PageHeader";
 
 // IC-30 (wireframe page 15): any user can review any company.
 // IC-31: opened from a company page, the company comes pre-filled.
@@ -27,7 +28,7 @@ const EMPTY = {
 function RatingPicker({ label, value, onChange, error }) {
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium uppercase tracking-wide text-text">{label}</legend>
+      <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-muted">{label}</legend>
       <div className="flex gap-2">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -36,10 +37,12 @@ function RatingPicker({ label, value, onChange, error }) {
             aria-pressed={value === n}
             aria-label={`${label} ${n} out of 5`}
             onClick={() => onChange(n)}
-            className={`h-11 w-12 rounded-card border font-semibold transition-colors ${
+            className={`h-11 w-12 rounded-card border font-serif text-lg font-bold transition-colors ${
               value === n
                 ? "border-primary bg-primary text-white"
-                : "border-border bg-surface text-text hover:bg-background"
+                : value && n < value
+                  ? "border-primary/40 bg-primary-soft text-primary"
+                  : "border-border bg-surface text-text hover:border-primary hover:text-primary"
             }`}
           >
             {n}
@@ -138,25 +141,28 @@ export default function WriteReviewPage() {
 
   if (loadError) {
     return (
-      <main className="mx-auto w-full max-w-[1600px] px-6 py-10 lg:px-16">
+      <main className="mx-auto w-full max-w-2xl px-6 py-10">
         <p role="alert" className="text-error">{loadError}</p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] px-6 py-10 lg:px-16">
-      <Card className="mx-auto w-full max-w-2xl">
-        <h1 className="text-3xl font-bold uppercase">{isEdit ? "Edit review" : "Write a review"}</h1>
-        <p className="mt-2 text-sm text-muted">Your name is never shown with your review.</p>
+    <main className="mx-auto w-full max-w-2xl px-6 py-10">
+      <PageHeader
+        eyebrow="Companies"
+        title={isEdit ? "Edit review" : "Write a review"}
+        description="Your name is never shown with your review."
+      />
+      <Card className="mt-8 border-t-4 border-t-primary">
 
         {isEdit && !form.company ? (
-          <p className="mt-6 text-muted">Loading review...</p>
+          <p className="text-muted">Loading review...</p>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-6">
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
             {isEdit ? (
               <div>
-                <p className="text-sm font-medium text-text">Company</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-muted">Company</p>
                 <p className="mt-1 rounded-card border border-border bg-background px-3 py-2">
                   {form.company.name}
                 </p>
@@ -193,11 +199,11 @@ export default function WriteReviewPage() {
 
             {serverError && <p role="alert" className="text-sm text-error">{serverError}</p>}
 
-            <div className="flex justify-end gap-3">
-              <Button variant="secondary" onClick={() => navigate(-1)} disabled={busy}>
+            <div className="flex justify-end gap-3 border-t border-border pt-5">
+              <Button variant="secondary" className="uppercase" onClick={() => navigate(-1)} disabled={busy}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" className="uppercase" disabled={busy}>
                 {busy ? (isEdit ? "Saving..." : "Submitting...") : isEdit ? "Save changes" : "Submit"}
               </Button>
             </div>

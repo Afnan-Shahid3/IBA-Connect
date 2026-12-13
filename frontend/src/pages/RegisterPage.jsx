@@ -36,7 +36,7 @@ export default function RegisterPage() {
           graduationYear: Number(form.graduationYear),
         },
       });
-      navigate("/check-email", { state: { email: form.email } });;
+      navigate("/check-email", { state: { email: form.email } });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -45,12 +45,12 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="px-4 py-16">
-      <Card className="mx-auto w-full max-w-lg">
+    <main className="px-4 py-16 md:py-20">
+      <Card className="mx-auto w-full max-w-lg border-t-4 border-t-primary">
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div className="text-center">
-            <h1 className="text-2xl font-bold">Register</h1>
-            <div className="mx-auto mt-3 h-1 w-48 rounded bg-border" />
+            <h1 className="text-3xl font-bold uppercase">Register</h1>
+            <div className="mx-auto mt-3 h-1 w-16 bg-primary" />
           </div>
 
           <Input
@@ -107,7 +107,7 @@ export default function RegisterPage() {
             </p>
           )}
 
-          <Button type="submit" disabled={loading} className="w-full">
+          <Button type="submit" disabled={loading} className="w-full uppercase">
             {loading ? "Creating account..." : "Create account"}
           </Button>
 

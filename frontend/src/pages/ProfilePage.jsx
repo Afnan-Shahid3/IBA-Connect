@@ -77,12 +77,12 @@ export default function ProfilePage() {
   if (!user) return null;
 
   return (
-    <main className="px-4 py-16">
-      <Card className="mx-auto w-full max-w-lg">
+    <main className="px-4 py-16 md:py-20">
+      <Card className="mx-auto w-full max-w-lg border-t-4 border-t-primary">
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div className="text-center">
-            <h1 className="text-2xl font-bold">My profile</h1>
-            <div className="mx-auto mt-3 h-1 w-48 rounded bg-border" />
+            <h1 className="text-3xl font-bold uppercase">My profile</h1>
+            <div className="mx-auto mt-3 h-1 w-16 bg-primary" />
           </div>
 
           {success && (
@@ -116,7 +116,7 @@ export default function ProfilePage() {
               </Button>
             </div>
           ) : (
-            <Button onClick={startEditing} disabled={!loaded} className="w-full">
+            <Button onClick={startEditing} disabled={!loaded} className="w-full uppercase">
               {loaded ? "Edit profile" : "Loading..."}
             </Button>
           )}

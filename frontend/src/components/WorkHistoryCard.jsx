@@ -84,7 +84,7 @@ export default function WorkHistoryCard() {
     <Card className="mx-auto mt-6 w-full max-w-lg">
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-lg font-bold">Work history</h2>
+          <h2 className="text-base font-bold uppercase tracking-wide">Work history</h2>
           <p className="mt-1 text-sm text-muted">
             Companies you work or worked at. If you choose to, students can find you on those
             company pages with your name, role and graduation year.

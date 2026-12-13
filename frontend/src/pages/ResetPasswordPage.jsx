@@ -37,10 +37,10 @@ export default function ResetPasswordPage() {
 
   if (done) {
     return (
-      <main className="px-4 py-16">
-        <Card className="mx-auto flex w-full max-w-md flex-col items-center gap-4 text-center">
-          <h1 className="text-2xl font-bold">Password updated</h1>
-          <div className="h-1 w-48 rounded bg-border" />
+      <main className="px-4 py-16 md:py-20">
+        <Card className="mx-auto flex w-full max-w-md border-t-4 border-t-primary flex-col items-center gap-4 text-center">
+          <h1 className="text-3xl font-bold uppercase">Password updated</h1>
+          <div className="h-1 w-16 bg-primary" />
           <p className="text-muted">You can now log in with your new password.</p>
           <Button onClick={() => navigate("/login")}>Log in</Button>
         </Card>
@@ -49,12 +49,12 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="px-4 py-16">
-      <Card className="mx-auto w-full max-w-md">
+    <main className="px-4 py-16 md:py-20">
+      <Card className="mx-auto w-full max-w-md border-t-4 border-t-primary">
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div className="text-center">
-            <h1 className="text-2xl font-bold">Reset password</h1>
-            <div className="mx-auto mt-3 h-1 w-48 rounded bg-border" />
+            <h1 className="text-3xl font-bold uppercase">Reset password</h1>
+            <div className="mx-auto mt-3 h-1 w-16 bg-primary" />
           </div>
 
           {error && (
@@ -78,7 +78,7 @@ export default function ResetPasswordPage() {
             required
           />
 
-          <Button type="submit" disabled={loading} className="w-full">
+          <Button type="submit" disabled={loading} className="w-full uppercase">
             {loading ? "Saving..." : "Set new password"}
           </Button>
 
