@@ -4,11 +4,11 @@ import { useAuth } from "../auth/AuthContext";
 import Button from "./Button";
 
 const inputClass =
-  "w-full rounded-card border border-border bg-surface px-3 py-2 text-text outline-none focus:border-primary";
+  "w-full rounded-card border border-border bg-surface px-3 py-2 text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export default function CompanyPicker({
   label = "Company",
-  labelClassName = "text-sm font-medium text-text",
+  labelClassName = "text-xs font-bold uppercase tracking-widest text-muted",
   value,
   onChange,
   allowAdd = false,
