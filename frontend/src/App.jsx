@@ -18,6 +18,8 @@ import ManageApplicationsPage from "./pages/ManageApplicationsPage";
 import MyApplicationsPage from "./pages/MyApplicationsPage";
 import MyReviewsPage from "./pages/MyReviewsPage";
 import WriteReviewPage from "./pages/WriteReviewPage";
+import CompanyPage from "./pages/CompanyPage";
+import PublicProfilePage from "./pages/PublicProfilePage";
 import { ROLES } from "./auth/roles";
 
 
@@ -110,6 +112,24 @@ export default function App() {
         element={
           <ProtectedRoute>
             <WriteReviewPage />
+          </ProtectedRoute>
+        }
+      />
+      {/* IC-31/IC-36: company page (reviews, ratings, alumni) */}
+      <Route
+        path="/companies/:id"
+        element={
+          <ProtectedRoute>
+            <CompanyPage />
+          </ProtectedRoute>
+        }
+      />
+      {/* IC-37: public profile with opted-in contact links; logged in users only */}
+      <Route
+        path="/users/:id"
+        element={
+          <ProtectedRoute>
+            <PublicProfilePage />
           </ProtectedRoute>
         }
       />

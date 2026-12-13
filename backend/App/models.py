@@ -67,9 +67,48 @@ class AlumniProfile(models.Model):
     current_employer = models.ForeignKey(
     "Company", null=True, blank=True, on_delete=models.SET_NULL, related_name="alumni"
 )
+    # IC-36: off by default. Only alumni who turn this on appear on company pages.
+    listed_on_company_pages = models.BooleanField(default=False)
+
+    def sync_current_employer(self):
+        """Keep current_employer in step with the work history (IC-36)."""
+        current = self.experiences.filter(is_current=True).order_by("-created_at").first()
+        company_id = current.company_id if current else None
+        if self.current_employer_id != company_id:
+            self.current_employer_id = company_id
+            self.save(update_fields=["current_employer"])
 
     def __str__(self):
         return f"Alumni profile of {self.user.email}"
+
+
+class WorkExperience(models.Model):
+    """A company an alumnus works or worked at (IC-36).
+
+    One entry per company: the role is the latest one they held there.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    profile = models.ForeignKey(
+        AlumniProfile, on_delete=models.CASCADE, related_name="experiences"
+    )
+    company = models.ForeignKey(
+        "Company", on_delete=models.PROTECT, related_name="alumni_experiences"
+    )
+    role = models.CharField(max_length=100)
+    is_current = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-is_current", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "company"], name="one_experience_per_company"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.profile.user.email} at {self.company.name} ({self.role})"
 
 
 class Company(models.Model):

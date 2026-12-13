@@ -7,6 +7,7 @@ import Card from "../components/Card";
 import Input from "../components/Input";
 import AlumniOnly from "../components/AlumniOnly";
 import ContactLinksCard from "../components/ContactLinksCard";
+import WorkHistoryCard from "../components/WorkHistoryCard";
 
 export default function ProfilePage() {
   const { token, user, updateUser } = useAuth();
@@ -123,6 +124,7 @@ export default function ProfilePage() {
       </Card>
       <AlumniOnly>
         <ContactLinksCard />
+        <WorkHistoryCard />
       </AlumniOnly>
       <p className="mx-auto mt-6 w-full max-w-lg text-center text-sm">
         <Link to="/reviews/mine" className="font-medium text-primary hover:underline">

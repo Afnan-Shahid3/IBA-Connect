@@ -889,3 +889,174 @@ class ContactLinksTests(TestCase):
         res = self.client.patch("/api/v1/alumni-profile/me/", {"linkedinUrl": "https://www.linkedin.com/in/me"}, format="json")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(self.client.get(self.url).data["linkedinUrl"], "https://www.linkedin.com/in/me")
+
+
+# ---------------------------------------------------------------------------
+# IC-36 browse alumni by company
+# ---------------------------------------------------------------------------
+from .models import WorkExperience  # noqa: E402
+
+
+class WorkHistoryTests(TestCase):
+    url = "/api/v1/profile/work/"
+
+    def setUp(self):
+        self.alumni = make_user("alumni@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.student = make_user("student@khi.iba.edu.pk", User.Role.STUDENT)
+        self.client = client_for(self.alumni)
+        self.acme = Company.objects.create(name="Acme")
+        self.globex = Company.objects.create(name="Globex")
+
+    def add(self, company, role="Analyst", current=False):
+        return self.client.post(
+            self.url, {"companyId": str(company.id), "role": role, "isCurrent": current}, format="json"
+        )
+
+    def test_listing_is_off_by_default(self):
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data, {"listedOnCompanyPages": False, "experiences": []})
+
+    def test_add_a_company(self):
+        res = self.add(self.acme, "  Data Analyst ", current=True)
+        self.assertEqual(res.status_code, 201)
+        exp = res.data["experiences"][0]
+        self.assertEqual(exp["company"]["name"], "Acme")
+        self.assertEqual(exp["role"], "Data Analyst")
+        self.assertTrue(exp["isCurrent"])
+
+    def test_role_and_company_are_required(self):
+        res = self.client.post(self.url, {"companyId": str(self.acme.id), "role": " "}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.data["message"], "Enter your role at this company.")
+        res = self.client.post(self.url, {"companyId": str(uuid.uuid4()), "role": "X"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.data["message"], "Company not found.")
+
+    def test_same_company_twice_is_409(self):
+        self.add(self.acme)
+        self.assertEqual(self.add(self.acme, "Manager").status_code, 409)
+
+    def test_only_one_current_employer(self):
+        self.add(self.acme, current=True)
+        res = self.add(self.globex, current=True)
+        current = {e["company"]["name"]: e["isCurrent"] for e in res.data["experiences"]}
+        self.assertEqual(current, {"Acme": False, "Globex": True})
+        profile = AlumniProfile.objects.get(user=self.alumni)
+        self.assertEqual(profile.current_employer, self.globex)
+
+    def test_edit_and_remove(self):
+        exp_id = self.add(self.acme, current=True).data["experiences"][0]["id"]
+        res = self.client.patch(f"{self.url}{exp_id}/", {"role": "Manager", "isCurrent": False}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["experiences"][0]["role"], "Manager")
+        self.assertIsNone(AlumniProfile.objects.get(user=self.alumni).current_employer)
+        res = self.client.patch(f"{self.url}{exp_id}/", {"companyId": str(self.globex.id)}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(self.client.delete(f"{self.url}{exp_id}/").status_code, 200)
+        self.assertEqual(self.client.get(self.url).data["experiences"], [])
+
+    def test_cannot_touch_someone_elses_entry(self):
+        exp_id = self.add(self.acme).data["experiences"][0]["id"]
+        other = client_for(make_user("other@khi.iba.edu.pk", User.Role.ALUMNI))
+        self.assertEqual(other.delete(f"{self.url}{exp_id}/").status_code, 404)
+        self.assertEqual(other.patch(f"{self.url}{exp_id}/", {"role": "X"}, format="json").status_code, 404)
+
+    def test_opt_in_needs_a_company(self):
+        res = self.client.patch(self.url, {"listedOnCompanyPages": True}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.add(self.acme)
+        res = self.client.patch(self.url, {"listedOnCompanyPages": True}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.data["listedOnCompanyPages"])
+
+    def test_removing_last_company_turns_listing_off(self):
+        exp_id = self.add(self.acme).data["experiences"][0]["id"]
+        self.client.patch(self.url, {"listedOnCompanyPages": True}, format="json")
+        res = self.client.delete(f"{self.url}{exp_id}/")
+        self.assertFalse(res.data["listedOnCompanyPages"])
+        self.assertIn("no longer appear", res.data["message"])
+
+    def test_students_and_logged_out_users_cannot_use_it(self):
+        self.assertEqual(client_for(self.student).get(self.url).status_code, 403)
+        self.assertEqual(APIClient().get(self.url).status_code, 401)
+
+
+class CompanyAlumniTests(TestCase):
+    """IC-36 company page lists opted-in alumni; IC-37 their contact links."""
+
+    def setUp(self):
+        self.company = Company.objects.create(name="Acme")
+        self.student = make_user("student@khi.iba.edu.pk", User.Role.STUDENT)
+        self.current = self.alum("current@khi.iba.edu.pk", "Sara", 2021, "Engineer", True)
+        self.former = self.alum("former@khi.iba.edu.pk", "Ali", 2019, "Intern", False)
+        self.hidden = self.alum("hidden@khi.iba.edu.pk", "Hidden", 2020, "Analyst", True, listed=False)
+
+    def alum(self, email, name, year, role, current, listed=True):
+        user = make_user(email, User.Role.ALUMNI)
+        user.full_name, user.graduation_year = name, year
+        user.save()
+        profile = AlumniProfile.objects.create(user=user, listed_on_company_pages=listed)
+        WorkExperience.objects.create(profile=profile, company=self.company, role=role, is_current=current)
+        return user
+
+    def alumni(self, client=None):
+        res = (client or client_for(self.student)).get(f"/api/v1/companies/{self.company.id}/")
+        self.assertEqual(res.status_code, 200)
+        return res.data["alumni"]
+
+    def test_lists_current_and_former_alumni_who_opted_in(self):
+        alumni = self.alumni()
+        self.assertEqual([a["name"] for a in alumni], ["Sara", "Ali"])  # current first
+        self.assertEqual(
+            {k: alumni[0][k] for k in ("name", "role", "graduationYear", "isCurrent")},
+            {"name": "Sara", "role": "Engineer", "graduationYear": 2021, "isCurrent": True},
+        )
+        self.assertFalse(alumni[1]["isCurrent"])
+
+    def test_alumni_who_did_not_opt_in_are_hidden(self):
+        self.assertNotIn("Hidden", [a["name"] for a in self.alumni()])
+
+    def test_other_companies_alumni_are_not_listed(self):
+        other = Company.objects.create(name="Other")
+        res = client_for(self.student).get(f"/api/v1/companies/{other.id}/")
+        self.assertEqual(res.data["alumni"], [])
+
+    def test_no_email_is_exposed(self):
+        self.assertEqual(
+            set(self.alumni()[0]), {"userId", "name", "role", "graduationYear", "isCurrent", "contact"}
+        )
+
+    # IC-37
+    def share(self, user, **links):
+        profile = user.alumni_profile
+        profile.whatsapp = links.get("whatsapp", "")
+        profile.linkedin_url = links.get("linkedin", "")
+        profile.contact_visible = links.get("visible", True)
+        profile.save()
+
+    def test_student_sees_links_of_alumni_who_share_them(self):
+        self.share(self.current, whatsapp="+923001234567", linkedin="https://www.linkedin.com/in/sara")
+        self.share(self.former, linkedin="https://www.linkedin.com/in/ali", visible=False)
+        sara, ali = self.alumni()
+        self.assertEqual(sara["contact"], {
+            "whatsapp": "+923001234567", "linkedinUrl": "https://www.linkedin.com/in/sara",
+        })
+        self.assertIsNone(ali["contact"])  # has a link but did not opt in
+
+    def test_public_profile_shows_links_to_logged_in_student(self):
+        self.share(self.current, linkedin="https://www.linkedin.com/in/sara")
+        res = client_for(self.student).get(f"/api/v1/users/{self.current.id}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["alumniProfile"]["linkedinUrl"], "https://www.linkedin.com/in/sara")
+
+    def test_logged_out_users_cannot_see_links(self):
+        self.share(self.current, linkedin="https://www.linkedin.com/in/sara")
+        self.assertEqual(APIClient().get(f"/api/v1/users/{self.current.id}/").status_code, 401)
+        self.assertEqual(APIClient().get(f"/api/v1/companies/{self.company.id}/").status_code, 401)
+
+    def test_unconfirmed_users_cannot_see_links(self):
+        self.share(self.current, linkedin="https://www.linkedin.com/in/sara")
+        unconfirmed = make_user("new@khi.iba.edu.pk", User.Role.STUDENT, verified=False)
+        res = client_for(unconfirmed).get(f"/api/v1/users/{self.current.id}/")
+        self.assertEqual(res.status_code, 403)

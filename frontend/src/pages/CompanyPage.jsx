@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import Button from "../components/Button";
 import Card from "../components/Card";
+import AlumniContactLinks from "../components/AlumniContactLinks";
 
 // IC-31 (wireframe page 14): company profile with its reviews.
 // IC-33 adds the Ratings section, IC-36 adds "Where our alumni work".
@@ -72,6 +73,39 @@ function RatingBox({ label, value }) {
   );
 }
 
+// IC-36: alumni who work or worked here and opted in to company pages.
+// IC-37: their contact links, when they also opted in to sharing them.
+function AlumnusCard({ alumnus }) {
+  return (
+    <Card className="flex flex-col gap-3 p-5">
+      <div className="flex items-center gap-3">
+        <div
+          aria-hidden="true"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-background text-lg font-bold text-muted"
+        >
+          {(alumnus.name || "?").charAt(0).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <Link
+            to={`/users/${alumnus.userId}`}
+            className="block truncate font-medium text-text hover:text-primary hover:underline"
+          >
+            {alumnus.name}
+          </Link>
+          <p className="truncate text-sm text-muted">{alumnus.role}</p>
+          {alumnus.graduationYear && (
+            <p className="text-sm text-muted">Class of {alumnus.graduationYear}</p>
+          )}
+        </div>
+        <span className={`${chip} ${alumnus.isCurrent ? "text-primary" : "text-muted"}`}>
+          {alumnus.isCurrent ? "Current" : "Former"}
+        </span>
+      </div>
+      {alumnus.contact && <AlumniContactLinks {...alumnus.contact} />}
+    </Card>
+  );
+}
+
 export default function CompanyPage() {
   const { id } = useParams();
   const { token } = useAuth();
@@ -115,6 +149,7 @@ export default function CompanyPage() {
 
   // The API returns every review; the page shows them a few at a time.
   const reviews = company.reviews;
+  const alumni = company.alumni ?? [];
   const totalPages = Math.max(1, Math.ceil(reviews.length / REVIEWS_PER_PAGE));
   const shown = reviews.slice((page - 1) * REVIEWS_PER_PAGE, page * REVIEWS_PER_PAGE);
 
@@ -154,6 +189,24 @@ export default function CompanyPage() {
             <RatingBox key={key} label={label} value={company.averageRatings?.[key]} />
           ))}
         </div>
+      </section>
+
+      <section className="mt-8 border-b border-border pb-8">
+        <h2 className="text-xl font-bold uppercase">
+          Where our alumni work <span className="text-muted">({alumni.length})</span>
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          IBA alumni who work or worked at {company.name} and chose to be listed.
+        </p>
+        {alumni.length === 0 ? (
+          <p className="mt-4 text-muted">No alumni from {company.name} are listed yet.</p>
+        ) : (
+          <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {alumni.map((a) => (
+              <AlumnusCard key={a.userId} alumnus={a} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="mt-8 lg:max-w-[66%]">

@@ -7,7 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Avg
 
-from .models import Application, User, Company, Posting, AlumniProfile, Review
+from .models import Application, User, Company, Posting, AlumniProfile, Review, WorkExperience
 
 
 
@@ -341,15 +341,31 @@ class ReviewSerializer(serializers.ModelSerializer):
 class CompanyDetailSerializer(serializers.ModelSerializer):
     """GET /companies/{id}/ : the company profile page (FR18).
 
-    IC-31 reviews, IC-33 averageRatings. alumni is added by IC-36.
+    IC-31 reviews, IC-33 averageRatings, IC-36 alumni (with IC-37 contact links).
     """
 
     averageRatings = serializers.SerializerMethodField()
     reviews = serializers.SerializerMethodField()
+    alumni = serializers.SerializerMethodField()
 
     class Meta:
         model = Company
-        fields = ["id", "name", "industry", "averageRatings", "reviews"]
+        fields = ["id", "name", "industry", "averageRatings", "reviews", "alumni"]
+
+    def get_alumni(self, obj):
+        # IC-36: only alumni who opted in to company pages, current staff first
+        experiences = (
+            WorkExperience.objects.filter(
+                company=obj,
+                profile__listed_on_company_pages=True,
+                profile__user__role=User.Role.ALUMNI,
+                profile__user__is_active=True,
+                profile__user__is_verified=True,
+            )
+            .select_related("profile__user")
+            .order_by("-is_current", "-profile__user__graduation_year", "profile__user__full_name")
+        )
+        return CompanyAlumnusSerializer(experiences, many=True).data
 
     def get_averageRatings(self, obj):
         # Calculated fresh on every request, so new, edited or deleted reviews
@@ -475,3 +491,79 @@ class ContactLinksSerializer(serializers.ModelSerializer):
             attrs["contact_visible"] = False
             self.context["sharing_turned_off"] = True
         return attrs
+
+
+# ---------------------------------------------------------------------------
+# IC-36 browse alumni by company, IC-37 students view alumni contact links
+# ---------------------------------------------------------------------------
+def visible_contact_links(profile):
+    """IC-37: the alumnus's links, or None unless they opted in to sharing.
+
+    Only ever called for logged in, confirmed users (the views require it).
+    """
+    if not profile.contact_visible:
+        return None
+    links = {"whatsapp": profile.whatsapp or None, "linkedinUrl": profile.linkedin_url or None}
+    return links if any(links.values()) else None
+
+
+class CompanyAlumnusSerializer(serializers.ModelSerializer):
+    """One alumnus on a company page: name, role and graduation year (IC-36)."""
+
+    userId = serializers.UUIDField(source="profile.user.id", read_only=True)
+    name = serializers.CharField(source="profile.user.full_name", read_only=True)
+    graduationYear = serializers.IntegerField(source="profile.user.graduation_year", read_only=True)
+    isCurrent = serializers.BooleanField(source="is_current", read_only=True)
+    contact = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WorkExperience
+        fields = ["userId", "name", "role", "graduationYear", "isCurrent", "contact"]
+        read_only_fields = fields
+
+    def get_contact(self, obj):
+        return visible_contact_links(obj.profile)
+
+
+class WorkExperienceSerializer(serializers.ModelSerializer):
+    """The alumnus's own work history entry (IC-36)."""
+
+    company = serializers.SerializerMethodField()
+    isCurrent = serializers.BooleanField(source="is_current", read_only=True)
+
+    class Meta:
+        model = WorkExperience
+        fields = ["id", "company", "role", "isCurrent"]
+        read_only_fields = fields
+
+    def get_company(self, obj):
+        return {"id": obj.company_id, "name": obj.company.name}
+
+
+class WorkExperienceWriteSerializer(serializers.Serializer):
+    """POST (all fields) or PATCH (any field but companyId) a work history entry."""
+
+    companyId = serializers.UUIDField()
+    role = serializers.CharField(
+        max_length=100,
+        error_messages={"blank": "Enter your role at this company.",
+                        "required": "Enter your role at this company."},
+    )
+    isCurrent = serializers.BooleanField(default=False)
+
+    def validate_companyId(self, value):
+        company = Company.objects.filter(pk=value).first()
+        if company is None:
+            raise serializers.ValidationError("Company not found.")
+        return company
+
+    def validate(self, attrs):
+        if self.partial and "companyId" in self.initial_data:
+            raise serializers.ValidationError(
+                "The company can't be changed. Remove this entry and add a new one."
+            )
+        return attrs
+
+
+class CompanyListingSerializer(serializers.Serializer):
+    listedOnCompanyPages = serializers.BooleanField()
