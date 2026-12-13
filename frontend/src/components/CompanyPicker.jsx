@@ -25,11 +25,19 @@ export default function CompanyPicker({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  // Show "Searching..." straight away when the query changes (set during render,
+  // not in the effect); the request itself waits for the debounce below.
+  const searchKey = `${open}|${query}|${token}`;
+  const [lastSearchKey, setLastSearchKey] = useState(searchKey);
+  if (lastSearchKey !== searchKey) {
+    setLastSearchKey(searchKey);
+    if (open) setSearching(true);
+  }
+
   // Search as the user types (waits 250 ms after the last keystroke)
   useEffect(() => {
     if (!open) return;
     let ignore = false;
-    setSearching(true);
     const timer = setTimeout(() => {
       apiRequest(`/companies/?search=${encodeURIComponent(query.trim())}&pageSize=8`, { token })
         .then((r) => { if (!ignore) setResults(r.results); })

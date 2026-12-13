@@ -134,14 +134,6 @@ export default function App() {
         }
       />
       <Route
-        path="/postings/new"
-        element={
-          <AlumniOnly>
-            <CreatePostingPage />
-          </AlumniOnly>
-        }
-      />
-      <Route
         path="/postings/mine"
         element={
           <ProtectedRoute>

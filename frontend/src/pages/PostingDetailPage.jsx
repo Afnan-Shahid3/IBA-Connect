@@ -40,11 +40,18 @@ export default function PostingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let ignore = false;
+  // Reset to "loading" when what we fetch changes (done during render, not in the effect)
+  const fetchKey = `${id}|${token}`;
+  const [loadedKey, setLoadedKey] = useState(fetchKey);
+  if (loadedKey !== fetchKey) {
+    setLoadedKey(fetchKey);
     setLoading(true);
     setError("");
     setPoster(null);
+  }
+
+  useEffect(() => {
+    let ignore = false;
 
     apiRequest(`/postings/${id}/`, { token })
       .then((result) => {

@@ -49,6 +49,8 @@ export function AuthProvider({ children }) {
   );
 }
 
+// Kept next to the provider on purpose; this only affects hot reload in development.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   return useContext(AuthContext);
 }

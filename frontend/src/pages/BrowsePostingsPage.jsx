@@ -34,15 +34,26 @@ export default function BrowsePostingsPage() {
   const page = Number(searchParams.get("page") || 1);
 
   // Values in the form; they only reach the URL when Search is clicked
+  // (reset during render when the URL filters change, not in an effect)
   const [draft, setDraft] = useState({ company, companyName, roleType, type });
-  useEffect(() => {
+  const filtersKey = [company, companyName, roleType, type].join("|");
+  const [draftKey, setDraftKey] = useState(filtersKey);
+  if (draftKey !== filtersKey) {
+    setDraftKey(filtersKey);
     setDraft({ company, companyName, roleType, type });
-  }, [company, companyName, roleType, type]);
+  }
+
+  // Reset to "loading" when what we fetch changes (done during render, not in the effect)
+  const fetchKey = `${token}|${company}|${roleType}|${type}|${page}`;
+  const [loadedKey, setLoadedKey] = useState(fetchKey);
+  if (loadedKey !== fetchKey) {
+    setLoadedKey(fetchKey);
+    setLoading(true);
+    setError("");
+  }
 
   useEffect(() => {
     let ignore = false;
-    setLoading(true);
-    setError("");
 
     const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
     if (company) query.set("company", company);

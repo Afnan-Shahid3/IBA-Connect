@@ -21,10 +21,17 @@ export default function MyApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let ignore = false;
+  // Reset to "loading" when what we fetch changes (done during render, not in the effect)
+  const fetchKey = `${token}|${page}|${status}`;
+  const [loadedKey, setLoadedKey] = useState(fetchKey);
+  if (loadedKey !== fetchKey) {
+    setLoadedKey(fetchKey);
     setLoading(true);
     setError("");
+  }
+
+  useEffect(() => {
+    let ignore = false;
 
     const filter = status ? `&status=${status}` : "";
     apiRequest(`/applications/mine/?page=${page}&pageSize=${PAGE_SIZE}${filter}`, { token })

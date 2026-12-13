@@ -41,10 +41,17 @@ export default function ManageApplicationsPage() {
       .catch(() => setPostings([]));
   }, [token]);
 
-  useEffect(() => {
-    let ignore = false;
+  // Reset to "loading" when what we fetch changes (done during render, not in the effect)
+  const fetchKey = `${token}|${page}|${postingId}`;
+  const [loadedKey, setLoadedKey] = useState(fetchKey);
+  if (loadedKey !== fetchKey) {
+    setLoadedKey(fetchKey);
     setLoading(true);
     setError("");
+  }
+
+  useEffect(() => {
+    let ignore = false;
 
     const filter = postingId ? `&postingId=${postingId}` : "";
     apiRequest(`/applications/manage/?page=${page}&pageSize=${PAGE_SIZE}${filter}`, { token })

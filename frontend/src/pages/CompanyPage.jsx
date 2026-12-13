@@ -118,11 +118,18 @@ export default function CompanyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let ignore = false;
+  // Reset to "loading" when what we fetch changes (done during render, not in the effect)
+  const fetchKey = `${id}|${token}`;
+  const [loadedKey, setLoadedKey] = useState(fetchKey);
+  if (loadedKey !== fetchKey) {
+    setLoadedKey(fetchKey);
     setLoading(true);
     setError("");
     setPage(1);
+  }
+
+  useEffect(() => {
+    let ignore = false;
 
     apiRequest(`/companies/${id}/`, { token })
       .then((result) => !ignore && setCompany(result))
