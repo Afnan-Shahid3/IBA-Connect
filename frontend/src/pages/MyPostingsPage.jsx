@@ -23,10 +23,17 @@ export default function MyPostingsPage() {
   const [closeError, setCloseError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let ignore = false;
+  // Reset to "loading" when what we fetch changes (done during render, not in the effect)
+  const fetchKey = `${token}|${page}|${reloadKey}`;
+  const [loadedKey, setLoadedKey] = useState(fetchKey);
+  if (loadedKey !== fetchKey) {
+    setLoadedKey(fetchKey);
     setLoading(true);
     setError("");
+  }
+
+  useEffect(() => {
+    let ignore = false;
 
     apiRequest(`/postings/mine/?page=${page}&pageSize=${PAGE_SIZE}`, { token })
       .then((result) => !ignore && setData(result))
