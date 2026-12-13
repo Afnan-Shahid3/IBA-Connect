@@ -391,3 +391,82 @@ class ReviewUpdateSerializer(serializers.Serializer):
         if "companyId" in self.initial_data:
             raise serializers.ValidationError({"companyId": "The company of a review can't be changed."})
         return attrs
+
+# ---------------------------------------------------------------------------
+# IC-34, IC-35: alumni contact links (owner's own view and edits)
+# ---------------------------------------------------------------------------
+import re  # noqa: E402
+
+_LINKEDIN_RE = re.compile(r"^https://([a-z]{2,3}\.)?linkedin\.com/in/[A-Za-z0-9\-_%]+/?$", re.I)
+
+
+def normalize_whatsapp(value):
+    """Accept +92 300 1234567, 0300-1234567 or a wa.me link; store as +923001234567."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    wa_link = re.match(r"^(https?://)?(wa\.me|api\.whatsapp\.com/send\?phone=)/?\+?(\d+)", value, re.I)
+    if wa_link:
+        value = "+" + wa_link.group(3)
+    digits = re.sub(r"[\s\-().]", "", value)
+    if re.fullmatch(r"0\d{10}", digits):  # Pakistani local format, e.g. 03001234567
+        digits = "+92" + digits[1:]
+    if not re.fullmatch(r"\+?\d{10,15}", digits):
+        raise serializers.ValidationError(
+            "Enter a WhatsApp number with country code, like +92 300 1234567."
+        )
+    return "+" + digits.lstrip("+")
+
+
+def normalize_linkedin(value):
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if not value.lower().startswith(("http://", "https://")):
+        value = "https://" + value
+    value = re.sub(r"^http://", "https://", value, flags=re.I)
+    if not _LINKEDIN_RE.match(value):
+        raise serializers.ValidationError(
+            "Enter your LinkedIn profile link, like https://www.linkedin.com/in/your-name."
+        )
+    return value
+
+
+class ContactLinksSerializer(serializers.ModelSerializer):
+    """What the alumnus sees and edits on their own profile.
+
+    Empty string removes a link. Sharing needs at least one link.
+    """
+
+    contactVisible = serializers.BooleanField(source="contact_visible", required=False)
+    whatsapp = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    linkedinUrl = serializers.CharField(
+        source="linkedin_url", required=False, allow_blank=True, max_length=200
+    )
+
+    class Meta:
+        model = AlumniProfile
+        fields = ["contactVisible", "whatsapp", "linkedinUrl"]
+
+    def validate_whatsapp(self, value):
+        return normalize_whatsapp(value)
+
+    def validate_linkedinUrl(self, value):
+        return normalize_linkedin(value)
+
+    def validate(self, attrs):
+        profile = self.instance
+        whatsapp = attrs.get("whatsapp", profile.whatsapp)
+        linkedin = attrs.get("linkedin_url", profile.linkedin_url)
+        visible = attrs.get("contact_visible", profile.contact_visible)
+        has_link = bool(whatsapp or linkedin)
+
+        if visible and not has_link:
+            if "contact_visible" in attrs:  # they are turning sharing on
+                raise serializers.ValidationError(
+                    "Add a WhatsApp number or LinkedIn link before turning on sharing."
+                )
+            # they removed the last link while sharing: nothing left to share
+            attrs["contact_visible"] = False
+            self.context["sharing_turned_off"] = True
+        return attrs

@@ -2,7 +2,7 @@ from django.urls import path
 
 from .views import (
     LoginView, RegisterView, ConfirmEmailView, PasswordResetConfirmView,
-    PasswordResetRequestView, ProfileView, PostingListView, CompanyListView,
+    PasswordResetRequestView, ProfileView, ContactLinksView, PostingListView, CompanyListView,
     PostingDetailView, ClosePostingView, PublicUserView,
     ApplyView, MyApplicationListView, ApplicationDetailView, MyPostingListView,
     ManageApplicationListView, ApplicationStatusView, ReviewCreateView,
@@ -11,6 +11,7 @@ from .views import (
 
 urlpatterns = [
     path("profile/", ProfileView.as_view()),
+    path("profile/contact/", ContactLinksView.as_view()),
     path("postings/", PostingListView.as_view()),
     path("postings/mine/", MyPostingListView.as_view()),
     path("companies/", CompanyListView.as_view()),

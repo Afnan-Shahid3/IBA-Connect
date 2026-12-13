@@ -749,3 +749,124 @@ class AverageRatingTests(TestCase):
         self.assertEqual(self.averages()["culture"], 4.0)
         self.client.delete(f"/api/v1/reviews/{review.id}/")
         self.assertEqual(self.averages(), {"culture": 5.0, "learning": 5.0, "compensation": 5.0})
+
+# ---------------------------------------------------------------------------
+# IC-34 alumni opt in to share contact links, IC-35 edit or remove them
+# ---------------------------------------------------------------------------
+from .models import AlumniProfile  # noqa: E402
+
+
+class ContactLinksTests(TestCase):
+    url = "/api/v1/profile/contact/"
+
+    def setUp(self):
+        self.alumni = make_user("alumni@khi.iba.edu.pk", User.Role.ALUMNI)
+        self.student = make_user("student@khi.iba.edu.pk", User.Role.STUDENT)
+        self.client = client_for(self.alumni)
+
+    def public_profile(self):
+        res = client_for(self.student).get(f"/api/v1/users/{self.alumni.id}/")
+        return res.data["alumniProfile"]
+
+    # IC-34
+    def test_sharing_is_off_by_default(self):
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data, {"contactVisible": False, "whatsapp": "", "linkedinUrl": ""})
+
+    def test_add_links_and_opt_in(self):
+        res = self.client.patch(self.url, {
+            "whatsapp": "+92 300 1234567",
+            "linkedinUrl": "linkedin.com/in/zainab-fasih",
+            "contactVisible": True,
+        }, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["contact"], {
+            "contactVisible": True,
+            "whatsapp": "+923001234567",
+            "linkedinUrl": "https://linkedin.com/in/zainab-fasih",
+        })
+        profile = self.public_profile()
+        self.assertEqual(profile["whatsapp"], "+923001234567")
+        self.assertEqual(profile["linkedinUrl"], "https://linkedin.com/in/zainab-fasih")
+
+    def test_whatsapp_formats_accepted(self):
+        for value in ["03001234567", "0300-1234567", "https://wa.me/923001234567", "+923001234567"]:
+            res = self.client.patch(self.url, {"whatsapp": value}, format="json")
+            self.assertEqual(res.status_code, 200, value)
+            self.assertEqual(res.data["contact"]["whatsapp"], "+923001234567", value)
+
+    def test_links_are_validated(self):
+        for body in [{"whatsapp": "12345"}, {"whatsapp": "call me"},
+                     {"linkedinUrl": "https://facebook.com/in/me"},
+                     {"linkedinUrl": "https://linkedin.com/company/acme"}]:
+            res = self.client.patch(self.url, body, format="json")
+            self.assertEqual(res.status_code, 400, body)
+            self.assertTrue(res.data["message"].startswith("Enter "), res.data["message"])
+
+    def test_links_hidden_until_opted_in(self):
+        self.client.patch(self.url, {"linkedinUrl": "https://www.linkedin.com/in/me"}, format="json")
+        profile = self.public_profile()
+        self.assertFalse(profile["contactVisible"])
+        self.assertIsNone(profile["linkedinUrl"])
+
+    def test_cannot_opt_in_without_a_link(self):
+        res = self.client.patch(self.url, {"contactVisible": True}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.data["message"], "Add a WhatsApp number or LinkedIn link before turning on sharing.")
+
+    def test_students_cannot_use_it(self):
+        self.assertEqual(client_for(self.student).get(self.url).status_code, 403)
+        self.assertEqual(client_for(self.student).patch(self.url, {"whatsapp": "+923001234567"}, format="json").status_code, 403)
+
+    def test_needs_login(self):
+        self.assertEqual(APIClient().get(self.url).status_code, 401)
+
+    def test_creates_profile_if_missing(self):
+        AlumniProfile.objects.filter(user=self.alumni).delete()
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    # IC-35
+    def share(self):
+        self.client.patch(self.url, {
+            "whatsapp": "+923001234567", "linkedinUrl": "https://www.linkedin.com/in/me",
+            "contactVisible": True,
+        }, format="json")
+
+    def test_edit_a_link(self):
+        self.share()
+        res = self.client.patch(self.url, {"linkedinUrl": "https://www.linkedin.com/in/new-name"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.public_profile()["linkedinUrl"], "https://www.linkedin.com/in/new-name")
+
+    def test_remove_one_link(self):
+        self.share()
+        res = self.client.patch(self.url, {"whatsapp": ""}, format="json")
+        self.assertEqual(res.data["contact"]["whatsapp"], "")
+        self.assertTrue(res.data["contact"]["contactVisible"])
+        self.assertIsNone(self.public_profile()["whatsapp"])
+
+    def test_removing_last_link_turns_sharing_off(self):
+        self.share()
+        res = self.client.patch(self.url, {"whatsapp": "", "linkedinUrl": ""}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(res.data["contact"]["contactVisible"])
+        self.assertIn("Sharing turned off", res.data["message"])
+
+    def test_turning_off_sharing_hides_links_immediately(self):
+        self.share()
+        self.assertEqual(self.public_profile()["whatsapp"], "+923001234567")
+        res = self.client.patch(self.url, {"contactVisible": False}, format="json")
+        self.assertEqual(res.data["message"], "Sharing turned off.")
+        profile = self.public_profile()
+        self.assertIsNone(profile["whatsapp"])
+        self.assertIsNone(profile["linkedinUrl"])
+        # links are kept for when they turn sharing back on
+        self.assertEqual(self.client.get(self.url).data["whatsapp"], "+923001234567")
+
+    def test_remove_all_links(self):
+        self.share()
+        res = self.client.delete(self.url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["contact"], {"contactVisible": False, "whatsapp": "", "linkedinUrl": ""})
+        self.assertIsNone(self.public_profile()["linkedinUrl"])
