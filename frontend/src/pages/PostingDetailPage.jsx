@@ -6,6 +6,7 @@ import Button from "../components/Button";
 import Card from "../components/Card";
 import ApplyCard from "../components/ApplyCard";
 import PostingOwnerCard from "../components/PostingOwnerCard";
+import AlumniContactLinks from "../components/AlumniContactLinks";
 
 const ROLE_LABELS = { internship: "Internship", fulltime: "Full-time" };
 
@@ -27,32 +28,7 @@ function InitialTile({ text, className = "" }) {
 // The API already sends null for hidden links; contactVisible is checked as well.
 function ContactLinks({ profile }) {
   if (!profile?.contactVisible) return null;
-  const { whatsapp, linkedinUrl } = profile;
-  if (!whatsapp && !isSafeUrl(linkedinUrl)) return null;
-  return (
-    <div className="mt-4 flex flex-col gap-1 text-sm">
-      {whatsapp && (
-        <a
-          href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-primary hover:underline"
-        >
-          WhatsApp: {whatsapp}
-        </a>
-      )}
-      {isSafeUrl(linkedinUrl) && (
-        <a
-          href={linkedinUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="truncate font-medium text-primary hover:underline"
-        >
-          LinkedIn profile
-        </a>
-      )}
-    </div>
-  );
+  return <AlumniContactLinks {...profile} className="mt-4 flex-col" />;
 }
 
 export default function PostingDetailPage() {

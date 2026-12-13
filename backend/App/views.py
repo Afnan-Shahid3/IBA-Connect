@@ -24,8 +24,9 @@ from .serializers import (
     ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer, MyPostingSerializer,
     ManagedApplicationSerializer, ReviewCreateSerializer, ReviewSerializer, CompanyDetailSerializer,
     MyReviewSerializer, ReviewUpdateSerializer,
+    WorkExperienceSerializer, WorkExperienceWriteSerializer, CompanyListingSerializer,
 )
-from .models import User, AlumniProfile, Posting, Company, Application, Review
+from .models import User, AlumniProfile, Posting, Company, Application, Review, WorkExperience
 from .utils import role_for_graduation_year, find_similar_company
 from .emails import send_confirmation_email, send_password_reset_email, send_status_change_email
 from .tokens import read_confirmation_token
@@ -399,8 +400,14 @@ class ClosePostingView(APIView):
 
 
 class PublicUserView(generics.RetrieveAPIView):
+    """GET /users/<id>/ : someone's public profile.
+
+    IC-37: contact links are only included when the alumnus opted in, and
+    only for logged in, confirmed users (no token -> 401).
+    """
+
     serializer_class = PublicUserSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerified]
     queryset = User.objects.filter(is_active=True, is_verified=True).select_related(
         "alumni_profile__current_employer"
     )
@@ -714,3 +721,147 @@ class ReviewDetailView(APIView):
             return problem
         review.delete()
         return Response(status=204)
+
+# ---------------------------------------------------------------------------
+# IC-36 browse alumni by company: the alumnus's own work history and opt-in
+# ---------------------------------------------------------------------------
+def _message_from(serializer):
+    """Plain messages for forms, without field names in front."""
+    messages = []
+    for errors in serializer.errors.values():
+        messages.extend(str(m) for m in (errors if isinstance(errors, list) else [errors]))
+    return " ".join(messages)
+
+
+def _work_payload(profile):
+    return {
+        "listedOnCompanyPages": profile.listed_on_company_pages,
+        "experiences": WorkExperienceSerializer(
+            profile.experiences.select_related("company"), many=True
+        ).data,
+    }
+
+
+def _mark_only_current(experience):
+    """An alumnus has one current employer; marking one current clears the others."""
+    if experience.is_current:
+        experience.profile.experiences.exclude(pk=experience.pk).filter(
+            is_current=True
+        ).update(is_current=False)
+    experience.profile.sync_current_employer()
+
+
+class WorkHistoryView(APIView):
+    """GET, POST or PATCH /profile/work/ (alumni only).
+
+    GET   -> {listedOnCompanyPages, experiences}
+    POST  {companyId, role, isCurrent} adds a company
+    PATCH {listedOnCompanyPages} opts in or out of company pages (off by default)
+    """
+
+    permission_classes = [IsAuthenticated, IsVerified, IsAlumni]
+
+    def get_profile(self, request):
+        profile, _ = AlumniProfile.objects.get_or_create(user=request.user)
+        return profile
+
+    def get(self, request):
+        return Response(_work_payload(self.get_profile(request)))
+
+    def post(self, request):
+        profile = self.get_profile(request)
+        serializer = WorkExperienceWriteSerializer(data=request.data)
+        if not serializer.is_valid():
+            return error(400, _message_from(serializer))
+        data = serializer.validated_data
+        company = data["companyId"]
+
+        if profile.experiences.filter(company=company).exists():
+            return error(409, f"{company.name} is already in your work history. Edit it instead.")
+        try:
+            with transaction.atomic():
+                experience = WorkExperience.objects.create(
+                    profile=profile, company=company,
+                    role=data["role"].strip(), is_current=data["isCurrent"],
+                )
+                _mark_only_current(experience)
+        except IntegrityError:  # two clicks at the same moment
+            return error(409, f"{company.name} is already in your work history. Edit it instead.")
+
+        return Response(
+            {"message": f"{company.name} added.", **_work_payload(profile)}, status=201
+        )
+
+    def patch(self, request):
+        profile = self.get_profile(request)
+        serializer = CompanyListingSerializer(data=request.data)
+        if not serializer.is_valid():
+            return error(400, "listedOnCompanyPages must be true or false.")
+        listed = serializer.validated_data["listedOnCompanyPages"]
+
+        if listed and not profile.experiences.exists():
+            return error(400, "Add a company you work or worked at before showing yourself on company pages.")
+
+        profile.listed_on_company_pages = listed
+        profile.save(update_fields=["listed_on_company_pages"])
+        message = (
+            "You now appear on the pages of companies in your work history."
+            if listed else "You no longer appear on company pages."
+        )
+        return Response({"message": message, **_work_payload(profile)})
+
+
+class WorkExperienceDetailView(APIView):
+    """PATCH or DELETE /profile/work/<id>/ : only the alumnus's own entries."""
+
+    permission_classes = [IsAuthenticated, IsVerified, IsAlumni]
+
+    def get_own(self, request, pk):
+        exp_id = _parse_uuid(pk)
+        experience = (
+            WorkExperience.objects.select_related("company", "profile")
+            .filter(pk=exp_id, profile__user=request.user).first()
+            if exp_id else None
+        )
+        return experience
+
+    def patch(self, request, pk):
+        experience = self.get_own(request, pk)
+        if experience is None:
+            return error(404, "Work history entry not found.")
+
+        serializer = WorkExperienceWriteSerializer(data=request.data, partial=True)
+        if not serializer.is_valid():
+            return error(400, _message_from(serializer))
+        data = serializer.validated_data
+
+        with transaction.atomic():
+            if "role" in data:
+                experience.role = data["role"].strip()
+            if "isCurrent" in data:
+                experience.is_current = data["isCurrent"]
+            experience.save(update_fields=["role", "is_current"])
+            _mark_only_current(experience)
+
+        return Response({"message": "Work history updated.", **_work_payload(experience.profile)})
+
+    def delete(self, request, pk):
+        experience = self.get_own(request, pk)
+        if experience is None:
+            return error(404, "Work history entry not found.")
+
+        profile = experience.profile
+        name = experience.company.name
+        with transaction.atomic():
+            experience.delete()
+            profile.sync_current_employer()
+            # Nothing left to list: turn the opt-in off, like removing the last contact link
+            if profile.listed_on_company_pages and not profile.experiences.exists():
+                profile.listed_on_company_pages = False
+                profile.save(update_fields=["listed_on_company_pages"])
+                return Response({
+                    "message": f"{name} removed. You no longer appear on company pages.",
+                    **_work_payload(profile),
+                })
+
+        return Response({"message": f"{name} removed.", **_work_payload(profile)})

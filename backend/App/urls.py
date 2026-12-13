@@ -7,11 +7,14 @@ from .views import (
     ApplyView, MyApplicationListView, ApplicationDetailView, MyPostingListView,
     ManageApplicationListView, ApplicationStatusView, ReviewCreateView,
     CompanyDetailView, MyReviewListView, ReviewDetailView,
+    WorkHistoryView, WorkExperienceDetailView,
 )
 
 urlpatterns = [
     path("profile/", ProfileView.as_view()),
     path("profile/contact/", ContactLinksView.as_view()),
+    path("profile/work/", WorkHistoryView.as_view()),  # IC-36
+    path("profile/work/<str:pk>/", WorkExperienceDetailView.as_view()),
     path("alumni-profile/me/", ContactLinksView.as_view()),  # path from the API document
     path("postings/", PostingListView.as_view()),
     path("postings/mine/", MyPostingListView.as_view()),
