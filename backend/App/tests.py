@@ -137,6 +137,20 @@ class PublicAuthEndpointsStillOpen(TestCase):
         self.assertEqual(res.status_code, 400)  # validation error, but not blocked
 
 
+class LoginEmailCase(TestCase):
+    """Emails are saved lowercase, so login must not care how the user types it."""
+
+    def test_login_ignores_email_case_and_spaces(self):
+        make_user("zara@khi.iba.edu.pk", User.Role.STUDENT)
+        res = APIClient().post(
+            "/api/v1/auth/login/",
+            {"email": "  Zara@KHI.iba.edu.pk ", "password": "Str0ng!pass123"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["user"]["email"], "zara@khi.iba.edu.pk")
+
+
 # ---------------------------------------------------------------------------
 # IC-25 apply to a posting, IC-26 student updates status on Shared postings
 # ---------------------------------------------------------------------------

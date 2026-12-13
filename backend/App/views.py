@@ -46,7 +46,8 @@ class LoginView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        email = request.data.get("email", "")
+        # Emails are stored lowercase at registration, so match them the same way
+        email = str(request.data.get("email", "")).strip().lower()
         password = request.data.get("password", "")
 
         user = authenticate(request, email=email, password=password)
