@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import Input from "../components/Input";
+import AlumniOnly from "../components/AlumniOnly";
+import ContactLinksCard from "../components/ContactLinksCard";
 
 export default function ProfilePage() {
   const { token, user, updateUser } = useAuth();
@@ -119,6 +121,9 @@ export default function ProfilePage() {
           )}
         </form>
       </Card>
+      <AlumniOnly>
+        <ContactLinksCard />
+      </AlumniOnly>
       <p className="mx-auto mt-6 w-full max-w-lg text-center text-sm">
         <Link to="/reviews/mine" className="font-medium text-primary hover:underline">
           My reviews

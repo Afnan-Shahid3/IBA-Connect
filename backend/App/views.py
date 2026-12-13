@@ -19,7 +19,7 @@ from .serializers import (
     UserSerializer, RegisterSerializer, PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer, ProfileUpdateSerializer,
     PostingSerializer, CompanySerializer,
-    PublicAlumniProfileSerializer, PublicUserSerializer,
+    PublicAlumniProfileSerializer, PublicUserSerializer, ContactLinksSerializer,
     PostingCreateSerializer, PostingUpdateSerializer, CompanyCreateSerializer,
     ApplicationSerializer, ApplyRequestSerializer, ApplicationStatusSerializer, MyPostingSerializer,
     ManagedApplicationSerializer, ReviewCreateSerializer, ReviewSerializer, CompanyDetailSerializer,
@@ -29,7 +29,7 @@ from .models import User, AlumniProfile, Posting, Company, Application, Review
 from .utils import role_for_graduation_year, find_similar_company
 from .emails import send_confirmation_email, send_password_reset_email, send_status_change_email
 from .tokens import read_confirmation_token
-from .permissions import IsAlumni
+from .permissions import IsAlumni, IsVerified
 import logging
 import uuid
 
@@ -178,6 +178,46 @@ class ProfileView(APIView):
         return Response(
             {"message": "Profile updated.", "user": UserSerializer(request.user).data}
         )
+
+class ContactLinksView(APIView):
+    """GET, PATCH or DELETE the alumnus's own contact links (IC-34, IC-35).
+
+    Sharing is off by default. Students and other users only see the links
+    while sharing is on (PublicAlumniProfileSerializer hides them otherwise).
+    """
+
+    permission_classes = [IsAuthenticated, IsVerified, IsAlumni]
+
+    def get_profile(self, request):
+        profile, _ = AlumniProfile.objects.get_or_create(user=request.user)
+        return profile
+
+    def get(self, request):
+        return Response(ContactLinksSerializer(self.get_profile(request)).data)
+
+    def patch(self, request):
+        profile = self.get_profile(request)
+        serializer = ContactLinksSerializer(profile, data=request.data, partial=True)
+        if not serializer.is_valid():
+            # Plain messages for the form, without field names in front
+            messages = [str(m) for errors in serializer.errors.values() for m in errors]
+            return error(400, " ".join(messages))
+        serializer.save()
+        message = "Contact links updated."
+        if "contactVisible" in request.data:
+            message = "Sharing turned on." if profile.contact_visible else "Sharing turned off."
+        if serializer.context.get("sharing_turned_off"):
+            message = "Sharing turned off because no links are left."
+        return Response({"message": message, "contact": ContactLinksSerializer(profile).data})
+
+    def delete(self, request):
+        profile = self.get_profile(request)
+        profile.whatsapp = ""
+        profile.linkedin_url = ""
+        profile.contact_visible = False
+        profile.save(update_fields=["whatsapp", "linkedin_url", "contact_visible"])
+        return Response({"message": "Contact links removed.", "contact": ContactLinksSerializer(profile).data})
+
 
 class PostingPagination(PageNumberPagination):
     page_size = 10
