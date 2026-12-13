@@ -19,9 +19,9 @@ export default function ContactLinksCard() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  function show(contact) {
+  function show(contact, keepTyping = false) {
     setSaved(contact);
-    setForm(contact);
+    if (!keepTyping) setForm(contact);
   }
 
   useEffect(() => {
@@ -31,13 +31,13 @@ export default function ContactLinksCard() {
       .finally(() => setLoaded(true));
   }, [token]);
 
-  async function send(method, body) {
+  async function send(method, body, keepTyping = false) {
     setError("");
     setSuccess("");
     setBusy(true);
     try {
       const data = await apiRequest("/profile/contact/", { method, token, body });
-      show(data.contact);
+      show(data.contact, keepTyping);
       setSuccess(data.message);
     } catch (err) {
       setError(err.message);
@@ -57,9 +57,15 @@ export default function ContactLinksCard() {
   }
 
   function toggleSharing() {
-    // Send the typed links too, so "type a link, then turn on sharing" works in one go
+    if (saved.contactVisible) {
+      // Turning sharing off only hides the links: unsaved edits stay in the form, unsaved
+      send("PATCH", { contactVisible: false }, true);
+      return;
+    }
+    // Turning sharing on also saves the typed links, so "type a link, then turn on
+    // sharing" works in one go (the alumnus is choosing to share what they typed)
     send("PATCH", {
-      contactVisible: !saved.contactVisible,
+      contactVisible: true,
       whatsapp: form.whatsapp.trim(),
       linkedinUrl: form.linkedinUrl.trim(),
     });

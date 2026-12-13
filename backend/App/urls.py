@@ -12,6 +12,7 @@ from .views import (
 urlpatterns = [
     path("profile/", ProfileView.as_view()),
     path("profile/contact/", ContactLinksView.as_view()),
+    path("alumni-profile/me/", ContactLinksView.as_view()),  # path from the API document
     path("postings/", PostingListView.as_view()),
     path("postings/mine/", MyPostingListView.as_view()),
     path("companies/", CompanyListView.as_view()),
