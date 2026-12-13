@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { apiRequest } from "../api";
-import { isFinal, nextStatuses } from "../applicationStatus";
-
-export const statusBadge =
-  "inline-block rounded border border-border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide";
+import { isFinal, nextStatuses, statusBadge } from "../applicationStatus";
 
 export default function StatusSelect({ application, token, onUpdated }) {
   const [busy, setBusy] = useState(false);
@@ -11,7 +8,7 @@ export default function StatusSelect({ application, token, onUpdated }) {
   const options = nextStatuses(application.status);
 
   if (options.length === 0) {
-    return <span className={statusBadge}>{application.status}</span>;
+    return <span className={statusBadge(application.status)}>{application.status}</span>;
   }
 
   async function change(e) {
@@ -42,7 +39,7 @@ export default function StatusSelect({ application, token, onUpdated }) {
         value={application.status}
         onChange={change}
         disabled={busy}
-        className="rounded-card border border-border bg-surface px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-text outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+        className="rounded-card border border-primary bg-surface px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-primary outline-none hover:bg-primary-soft focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <option value={application.status}>{application.status}</option>
         {options.map((s) => (

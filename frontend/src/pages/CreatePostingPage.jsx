@@ -8,6 +8,7 @@ import Input from "../components/Input";
 import Select from "../components/Select";
 import Textarea from "../components/Textarea";
 import CompanyPicker from "../components/CompanyPicker";
+import PageHeader from "../components/PageHeader";
 
 const EMPTY = {
   type: "Referral",
@@ -122,28 +123,46 @@ export default function CreatePostingPage() {
   }
 
   return (
-    <main className="px-4 py-10">
-      <Card className="mx-auto w-full max-w-3xl">
+    <main className="mx-auto w-full max-w-3xl px-6 py-10">
+      <PageHeader
+        eyebrow="Alumni"
+        title={isEdit ? "Edit posting" : "Create posting"}
+        description={
+          isEdit
+            ? "Changes show up for students straight away."
+            : "Refer students into your company, or share a role you've come across."
+        }
+      />
+
+      <Card className="mt-8 border-t-4 border-t-primary">
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div>
-            <h1 className="text-2xl font-bold">{isEdit ? "Edit posting" : "Create posting"}</h1>
-            <div className="mt-3 h-1 w-56 rounded bg-border" />
-          </div>
-
-          <div>
-            <span className="text-sm font-medium">Posting type</span>
-            <div className="mt-1 flex gap-3" role="group" aria-label="Posting type">
-              {["Referral", "Shared"].map((t) => (
-                <Button
-                  key={t}
-                  variant={form.type === t ? "primary" : "secondary"}
-                  aria-pressed={form.type === t}
-                  onClick={() => setForm({ ...form, type: t })}
-                  disabled={isEdit && form.type !== t}
-                >
-                  {t}
-                </Button>
-              ))}
+            <span className="text-xs font-bold uppercase tracking-widest text-muted">Posting type</span>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2" role="group" aria-label="Posting type">
+              {["Referral", "Shared"].map((t) => {
+                const selected = form.type === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setForm({ ...form, type: t })}
+                    disabled={isEdit && !selected}
+                    className={`rounded-card border-2 px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      selected
+                        ? "border-primary bg-primary-soft"
+                        : "border-border bg-surface hover:border-primary/50"
+                    }`}
+                  >
+                    <span className={`block font-bold uppercase tracking-wide ${selected ? "text-primary" : "text-text"}`}>
+                      {t}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted">
+                      {t === "Referral" ? "Students apply here, you manage them" : "Students apply on the company's site"}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <p className="mt-2 text-sm text-muted">
               {isReferral
@@ -229,14 +248,15 @@ export default function CreatePostingPage() {
             </p>
           )}
 
-          <div className="flex justify-end gap-3">
+          <div className="flex justify-end gap-3 border-t border-border pt-5">
             <Button
               variant="secondary"
+              className="uppercase"
               onClick={() => navigate(isEdit ? `/postings/${id}` : "/postings")}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" className="uppercase" disabled={submitting}>
               {isEdit
                 ? submitting ? "Saving..." : "Save changes"
                 : submitting ? "Publishing..." : "Publish"}
