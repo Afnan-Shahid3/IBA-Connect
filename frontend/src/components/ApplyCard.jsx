@@ -93,8 +93,8 @@ export default function ApplyCard({ posting, canApply, closedMessage }) {
   }
 
   return (
-    <Card>
-      <h2 className="text-lg font-bold">Apply</h2>
+    <Card className="border-t-4 border-t-primary">
+      <h2 className="text-base font-bold uppercase tracking-wide">Apply</h2>
 
       {success && <p role="status" className="mt-3 text-sm text-success">{success}</p>}
       {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
@@ -141,7 +141,10 @@ export default function ApplyCard({ posting, canApply, closedMessage }) {
           ) : (
             <>
               <p className="mt-4 text-sm">
-                Status: <span className="font-semibold">{application.status}</span>
+                Status:{" "}
+                <span className="ml-1 inline-block rounded-card bg-primary-soft px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-primary">
+                  {application.status}
+                </span>
               </p>
               <p className="mt-2 text-xs text-muted">
                 The alumnus who posted this updates your status.
@@ -166,7 +169,7 @@ export default function ApplyCard({ posting, canApply, closedMessage }) {
             disabled={busy}
           />
           <p className="mt-1 text-right text-xs text-muted">{coverNote.length}/1000</p>
-          <Button className="mt-2 w-full" onClick={apply} disabled={busy}>
+          <Button className="mt-2 w-full uppercase" onClick={apply} disabled={busy}>
             {busy ? "Applying..." : "Apply"}
           </Button>
         </>
@@ -177,7 +180,7 @@ export default function ApplyCard({ posting, canApply, closedMessage }) {
             the application is added to your tracker.
           </p>
           <Button
-            className="mt-4 w-full"
+            className="mt-4 w-full uppercase"
             disabled={busy || !isSafeUrl(posting.externalUrl)}
             onClick={applyExternally}
           >

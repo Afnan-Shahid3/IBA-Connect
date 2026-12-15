@@ -30,10 +30,10 @@ export default function ConfirmEmailPage() {
 
       {status === "success" && (
         <>
-          <h1 className="text-2xl font-bold">Account activated</h1>
-          <div className="mt-3 h-1 w-56 rounded bg-border" />
+          <h1 className="text-3xl font-bold uppercase">Account activated</h1>
+          <div className="mt-3 h-1 w-16 bg-primary" />
           <p className="mt-6 text-muted">Your email is confirmed. You can log in now.</p>
-          <Button className="mt-6" onClick={() => navigate("/login")}>
+          <Button className="mt-8 uppercase" onClick={() => navigate("/login")}>
             Log in
           </Button>
         </>
@@ -41,10 +41,10 @@ export default function ConfirmEmailPage() {
 
       {status === "error" && (
         <>
-          <h1 className="text-2xl font-bold">Confirmation failed</h1>
-          <div className="mt-3 h-1 w-56 rounded bg-border" />
+          <h1 className="text-3xl font-bold uppercase">Confirmation failed</h1>
+          <div className="mt-3 h-1 w-16 bg-primary" />
           <p role="alert" className="mt-6 max-w-md text-error">{message}</p>
-          <Button variant="secondary" className="mt-6" onClick={() => navigate("/login")}>
+          <Button variant="secondary" className="mt-8 uppercase" onClick={() => navigate("/login")}>
             Go to log in
           </Button>
         </>

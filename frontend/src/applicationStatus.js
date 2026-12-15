@@ -22,3 +22,16 @@ export function formatDate(value) {
     year: "numeric",
   });
 }
+
+// Each status gets its own look so the table can be scanned at a glance.
+const STATUS_LOOK = {
+  Applied: "border-border bg-surface text-text",
+  Interviewing: "border-primary bg-primary-soft text-primary",
+  Offer: "border-success bg-success text-white",
+  Rejected: "border-border bg-background text-muted",
+};
+
+export const statusBadge = (status) =>
+  `inline-block rounded-card border px-2 py-0.5 text-[11px] font-bold uppercase tracking-widest ${
+    STATUS_LOOK[status] ?? STATUS_LOOK.Applied
+  }`;

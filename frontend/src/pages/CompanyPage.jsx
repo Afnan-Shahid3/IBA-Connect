@@ -11,7 +11,7 @@ import AlumniContactLinks from "../components/AlumniContactLinks";
 const REVIEWS_PER_PAGE = 5;
 
 const chip =
-  "inline-block rounded border border-border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide";
+  "inline-block rounded-card bg-primary-soft px-2 py-0.5 text-[11px] font-bold uppercase tracking-widest text-primary";
 
 function formatDate(value) {
   return new Date(value).toLocaleDateString(undefined, {
@@ -23,7 +23,7 @@ function formatDate(value) {
 
 function ReviewCard({ review }) {
   return (
-    <Card>
+    <Card className="border-l-4 border-l-primary">
       <div className="flex flex-wrap gap-2">
         <span className={chip}>Culture {review.cultureRating}/5</span>
         <span className={chip}>Learning {review.learningRating}/5</span>
@@ -52,8 +52,8 @@ function RatingBox({ label, value }) {
   const hasValue = value !== null && value !== undefined;
   return (
     <Card className="text-center">
-      <p className="text-sm font-semibold uppercase tracking-wide">{label}</p>
-      <p className="mt-2 text-4xl font-bold">
+      <p className="text-xs font-bold uppercase tracking-widest text-muted">{label}</p>
+      <p className="mt-3 font-serif text-5xl font-bold text-primary">
         {hasValue ? value.toFixed(1) : "–"} <span className="text-2xl text-muted">/ 5</span>
       </p>
       <div
@@ -62,7 +62,7 @@ function RatingBox({ label, value }) {
         aria-valuemin={0}
         aria-valuemax={5}
         aria-valuenow={hasValue ? value : 0}
-        className="mx-auto mt-4 h-2 w-3/4 overflow-hidden rounded-full bg-background"
+        className="mx-auto mt-5 h-2 w-3/4 overflow-hidden rounded-full bg-primary-soft"
       >
         <div
           className="h-full rounded-full bg-primary"
@@ -81,14 +81,14 @@ function AlumnusCard({ alumnus }) {
       <div className="flex items-center gap-3">
         <div
           aria-hidden="true"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-background text-lg font-bold text-muted"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-primary-soft font-serif text-lg font-bold text-primary"
         >
           {(alumnus.name || "?").charAt(0).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
           <Link
             to={`/users/${alumnus.userId}`}
-            className="block truncate font-medium text-text hover:text-primary hover:underline"
+            className="block truncate font-bold text-text hover:text-primary hover:underline"
           >
             {alumnus.name}
           </Link>
@@ -97,7 +97,11 @@ function AlumnusCard({ alumnus }) {
             <p className="text-sm text-muted">Class of {alumnus.graduationYear}</p>
           )}
         </div>
-        <span className={`${chip} ${alumnus.isCurrent ? "text-primary" : "text-muted"}`}>
+        <span
+          className={`inline-block rounded-card border px-2 py-0.5 text-[11px] font-bold uppercase tracking-widest ${
+            alumnus.isCurrent ? "border-success text-success" : "border-border text-muted"
+          }`}
+        >
           {alumnus.isCurrent ? "Current" : "Former"}
         </span>
       </div>
@@ -144,11 +148,11 @@ export default function CompanyPage() {
   const writeReview = () => navigate(`/reviews/new?companyId=${id}`);
 
   if (loading) {
-    return <main className="mx-auto w-full max-w-[1600px] px-6 py-8 lg:px-16 text-muted">Loading company...</main>;
+    return <main className="mx-auto w-full max-w-6xl px-6 py-10 text-muted lg:px-10">Loading company...</main>;
   }
   if (error || !company) {
     return (
-      <main className="mx-auto w-full max-w-[1600px] px-6 py-8 lg:px-16">
+      <main className="mx-auto w-full max-w-6xl px-6 py-10 lg:px-10">
         <p role="alert" className="text-error">{error || "Company not found."}</p>
       </main>
     );
@@ -161,31 +165,44 @@ export default function CompanyPage() {
   const shown = reviews.slice((page - 1) * REVIEWS_PER_PAGE, page * REVIEWS_PER_PAGE);
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] px-6 py-8 lg:px-16">
-      <section className="flex flex-wrap items-center justify-between gap-6 border-b border-border pb-8">
-        <div className="flex items-center gap-6">
-          <div
-            aria-hidden="true"
-            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-card border border-border bg-background text-4xl font-bold text-muted"
+    <main>
+      {/* Company banner in IBA red */}
+      <section className="bg-primary text-white">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-10 lg:px-10">
+          <div className="flex items-center gap-6">
+            <div
+              aria-hidden="true"
+              className="flex h-24 w-24 shrink-0 items-center justify-center rounded-card bg-white font-serif text-5xl font-bold text-primary"
+            >
+              {company.name.charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.25em] text-white/75">Company</p>
+              <h1 className="mt-1 text-3xl font-bold uppercase md:text-4xl">{company.name}</h1>
+              {company.industry && <p className="mt-1 text-white/80">{company.industry}</p>}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={writeReview}
+            className="rounded-card bg-white px-5 py-2.5 text-sm font-bold uppercase tracking-wide text-primary transition-colors hover:bg-primary-soft"
           >
-            {company.name.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold uppercase">{company.name}</h1>
-            {company.industry && <p className="mt-1 text-muted">{company.industry}</p>}
-          </div>
+            Write a review
+          </button>
         </div>
-        <Button variant="secondary" onClick={writeReview}>Write a review</Button>
       </section>
 
+      <div className="mx-auto w-full max-w-6xl px-6 pb-12 lg:px-10">
+
       {justReviewed && (
-        <p role="status" className="mt-6 rounded-card border border-border bg-surface px-4 py-3">
+        <p role="status" className="mt-6 rounded-card border border-success bg-surface px-4 py-3 text-success">
           Thanks! Your review is published below.
         </p>
       )}
 
       <section className="mt-8 border-b border-border pb-8">
-        <h2 className="text-center text-xl font-bold uppercase">Ratings</h2>
+        <h2 className="text-center text-2xl font-bold uppercase">Ratings</h2>
+        <div aria-hidden="true" className="mx-auto mt-3 h-0.5 w-12 bg-primary" />
         <p className="mt-1 text-center text-sm text-muted">
           {reviews.length === 0
             ? "No ratings yet"
@@ -199,7 +216,8 @@ export default function CompanyPage() {
       </section>
 
       <section className="mt-8 border-b border-border pb-8">
-        <h2 className="text-xl font-bold uppercase">
+        <h2 className="flex items-center gap-3 text-xl font-bold uppercase">
+          <span aria-hidden="true" className="h-6 w-1 bg-primary" />
           Where our alumni work <span className="text-muted">({alumni.length})</span>
         </h2>
         <p className="mt-1 text-sm text-muted">
@@ -217,14 +235,15 @@ export default function CompanyPage() {
       </section>
 
       <section className="mt-8 lg:max-w-[66%]">
-        <h2 className="text-xl font-bold uppercase">
+        <h2 className="flex items-center gap-3 text-xl font-bold uppercase">
+          <span aria-hidden="true" className="h-6 w-1 bg-primary" />
           Reviews <span className="text-muted">({reviews.length})</span>
         </h2>
 
         {reviews.length === 0 ? (
           <div className="mt-4 flex flex-col items-start gap-3">
             <p className="text-muted">No reviews yet. Be the first to share what it's like to work here.</p>
-            <Button onClick={writeReview}>Write the first review</Button>
+            <Button className="uppercase" onClick={writeReview}>Write the first review</Button>
           </div>
         ) : (
           <>
@@ -248,6 +267,7 @@ export default function CompanyPage() {
           </>
         )}
       </section>
+      </div>
     </main>
   );
 }

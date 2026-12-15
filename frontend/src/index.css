@@ -1,25 +1,49 @@
 @import "tailwindcss";
 
 @theme {
-  /* TEMPORARY palette: replace once the team decides */
-  --color-primary: #2563eb;
-  --color-primary-dark: #1d4ed8;
-  --color-background: #f5f7fa;
+  /* IBA red and white. Primary is the red used on iba.edu.pk (#7F1519). */
+  --color-primary: #7f1519;
+  --color-primary-dark: #5c0e11;
+  --color-primary-soft: #f7eeee; /* tinted backgrounds, hover on white */
+  --color-background: #faf8f6; /* warm off-white, not cool grey */
   --color-surface: #ffffff;
-  --color-text: #1f2937;
-  --color-muted: #6b7280;
-  --color-border: #d1d5db;
-  --color-error: #dc2626;
-  --color-success: #16a34a;
+  --color-text: #1f1a1a;
+  --color-muted: #6b6262;
+  --color-border: #e4dcda;
+  /* Errors lean orange so they never look like the brand red */
+  --color-error: #c2410c;
+  --color-success: #15803d;
 
-  /* TEMPORARY font: system stack, nothing to load */
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-sans: "Lato", system-ui, sans-serif;
+  --font-serif: "Playfair Display", Georgia, serif;
 
-  --radius-card: 0.75rem;
+  --radius-card: 0.25rem;
 }
 
-body {
-  background-color: var(--color-background);
-  color: var(--color-text);
-  font-family: var(--font-sans);
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    letter-spacing: 0.005em;
+  }
+
+  /* Playfair's default numbers dip below the line (old-style); use full-height ones */
+  h1,
+  h2,
+  h3,
+  .font-serif {
+    font-variant-numeric: lining-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 }

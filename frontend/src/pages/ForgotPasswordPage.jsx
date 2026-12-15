@@ -29,12 +29,12 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="px-4 py-16">
-      <Card className="mx-auto w-full max-w-md">
+    <main className="px-4 py-16 md:py-20">
+      <Card className="mx-auto w-full max-w-md border-t-4 border-t-primary">
         {sent ? (
           <div className="flex flex-col items-center gap-4 text-center">
-            <h1 className="text-2xl font-bold">Check your email</h1>
-            <div className="h-1 w-48 rounded bg-border" />
+            <h1 className="text-3xl font-bold uppercase">Check your email</h1>
+            <div className="h-1 w-16 bg-primary" />
             <p className="text-muted">
               If an account exists for{" "}
               <span className="font-medium text-text">{email}</span>, we sent a
@@ -47,8 +47,8 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             <div className="text-center">
-              <h1 className="text-2xl font-bold">Forgot password</h1>
-              <div className="mx-auto mt-3 h-1 w-48 rounded bg-border" />
+              <h1 className="text-3xl font-bold uppercase">Forgot password</h1>
+              <div className="mx-auto mt-3 h-1 w-16 bg-primary" />
             </div>
 
             <p className="text-center text-sm text-muted">
@@ -69,7 +69,7 @@ export default function ForgotPasswordPage() {
               required
             />
 
-            <Button type="submit" disabled={loading} className="w-full">
+            <Button type="submit" disabled={loading} className="w-full uppercase">
               {loading ? "Sending..." : "Send reset link"}
             </Button>
 

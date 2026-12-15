@@ -75,7 +75,7 @@ export default function ContactLinksCard() {
     <Card className="mx-auto mt-6 w-full max-w-lg">
       <form onSubmit={saveLinks} className="flex flex-col gap-4">
         <div>
-          <h2 className="text-lg font-bold">Contact links</h2>
+          <h2 className="text-base font-bold uppercase tracking-wide">Contact links</h2>
           <p className="mt-1 text-sm text-muted">
             Let IBA students reach you on WhatsApp or LinkedIn. Only logged in users see your
             links, and only while sharing is on.

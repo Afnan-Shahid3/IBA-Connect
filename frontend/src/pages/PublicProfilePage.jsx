@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiRequest } from "../api";
 import { useAuth } from "../auth/AuthContext";
-import Card from "../components/Card";
 import AlumniContactLinks from "../components/AlumniContactLinks";
 import { hasContactLinks } from "../contactLinks";
 
@@ -47,26 +46,27 @@ export default function PublicProfilePage() {
   const isMe = user?.id === person.id;
 
   return (
-    <main className="px-4 py-16">
-      <Card className="mx-auto w-full max-w-lg">
-        <div className="flex items-center gap-4">
+    <main className="px-4 py-16 md:py-20">
+      <div className="mx-auto w-full max-w-lg overflow-hidden rounded-card border border-border bg-surface">
+        <div className="flex items-center gap-4 bg-primary px-6 py-6 text-white">
           <div
             aria-hidden="true"
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-border bg-background text-2xl font-bold text-muted"
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white font-serif text-3xl font-bold text-primary"
           >
             {(person.name || "?").charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-bold">{person.name}</h1>
-            <p className="text-sm text-muted">
+            <p className="text-sm text-white/80">
               {person.role} · {person.program}
               {person.graduationYear ? ` · Class of ${person.graduationYear}` : ""}
             </p>
           </div>
         </div>
 
+        <div className="p-6">
         {employer && (
-          <p className="mt-6 text-sm">
+          <p className="text-sm">
             Works at{" "}
             <Link to={`/companies/${employer.id}`} className="font-medium text-primary hover:underline">
               {employer.name}
@@ -75,8 +75,8 @@ export default function PublicProfilePage() {
         )}
 
         {alumni && (
-          <section className="mt-6 border-t border-border pt-6">
-            <h2 className="text-lg font-bold">Contact</h2>
+          <section className={employer ? "mt-6 border-t border-border pt-6" : ""}>
+            <h2 className="text-base font-bold uppercase tracking-wide">Contact</h2>
             {sharing ? (
               <>
                 <AlumniContactLinks {...alumni} className="mt-3 flex-col" />
@@ -96,7 +96,11 @@ export default function PublicProfilePage() {
             )}
           </section>
         )}
-      </Card>
+        {!employer && !alumni && (
+          <p className="text-sm text-muted">IBA Connect {person.role}.</p>
+        )}
+        </div>
+      </div>
     </main>
   );
 }
